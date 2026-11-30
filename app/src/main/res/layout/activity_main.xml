@@ -9,6 +9,8 @@
     <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="28dp" android:padding="16dp" android:background="#1C2A35"
         android:text="MENUNGGU DATA MARKET" android:textColor="#19B6A4" android:textStyle="bold" />
+    <Button android:id="@+id/updateButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:text="PERIKSA PEMBARUAN APLIKASI" />
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="20dp" android:text="FAKTOR PENILAIAN (8)" android:textColor="#FFFFFF" android:textStyle="bold" />
     <TextView android:id="@+id/factorsText" android:layout_width="match_parent" android:layout_height="wrap_content"
