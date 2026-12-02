@@ -1,10 +1,10 @@
-name: Android Debug Build
+name: Android Build and GitHub Release
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,7 +28,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          test -n "$VERSION_NAME"
       - uses: actions/upload-artifact@v4
         with:
           name: genjur-analisa-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: GENJUR AI Analisa Stockity v${{ steps.app_version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
+          make_latest: true
+          generate_release_notes: true
