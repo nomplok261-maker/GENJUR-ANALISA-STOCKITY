@@ -11,8 +11,23 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").orElse("3").get().toInt()
         versionName = providers.gradleProperty("appVersionName").orElse("1.0.2").get()
     }
+    signingConfigs {
+        create("genjurRelease") {
+            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            storeFile = if (keystorePath.isNullOrBlank()) null else file(keystorePath)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
     buildTypes {
-        getByName("release") { isMinifyEnabled = false }
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("genjurRelease")
+        }
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("genjurRelease")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
