@@ -1,22 +1,22 @@
-# GENJUR ANALISA STOCKITY
+# GENJUR AI – ANALISA STOCKITY
 
-Android analysis assistant for Stockity.
+A separate copy of the original **GENJUR AI Stockity NEW Build 320** Android application.
 
-## Scope
-- Supported markets only: Crypto IDX and EUR/USD.
-- Analysis timeframe: M1.
-- Signal evaluation: final 60 seconds of each M5 candle.
-- Intended entry: opening of the next M5 candle.
-- Intended expiry: 1 minute.
-- Exactly eight scoring categories: Trend, Momentum, RSI, MACD, Candlestick, Support / Resistance, Price Action, Volatility.
+## Copy source
+- Source repository: https://github.com/nomplok261-maker/GENJUR-AI-STOCKITY
+- Source branch: main
+- Source commit: 0cccacd0cd7141ee0d6f006dd1548bd8bf258d7a
+- The original application source, floating panel, screen reader, OCR, signal engines, UI resources and unit tests are copied without strategy rewrites.
 
-No additional scoring categories are allowed. EMA calculations belong inside Trend; do not create an EMA category.
-
-## Safety and data integrity
-- Never fabricate OHLC from uncertain pixels.
-- Missing or unreliable factor inputs block a signal.
-- Unknown market identity or candle timing means WAIT.
-- Analysis assistant only; no automatic trading and no financial advice.
+## Separate installation
+- Application label: GENJUR AI – Analisa Stockity
+- Application ID: `com.genjur.analisa.stockity.v100`
+- Source application ID: `com.genjur.stokityrobot.next`
+- Different application IDs allow both APKs to be installed side by side.
+- Initial copied version: 1.0.0 (versionCode 1).
 
 ## Build
-GitHub Actions builds a debug APK on push to main and manual dispatch.
+Pushes to `develop/v1.0.1` run the original unit tests and build a debug APK. The APK is published as a GitHub Actions artifact.
+
+## Important
+The original source updater checks the package name in its update manifest. This copied app uses a different package name, so it will not install updates intended for the original app. A separate update manifest/release channel should be configured for this copy before enabling automatic updates.
