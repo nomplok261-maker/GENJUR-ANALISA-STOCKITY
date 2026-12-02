@@ -1,0 +1,70 @@
+name: Check APK Signing Certificates
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: "Tag APK lama yang masih terpasang (contoh: v1.0.1)"
+        required: true
+        type: string
+      new_tag:
+        description: "Tag APK baru yang gagal dipasang (contoh: v1.0.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compare-signatures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Download APKs from releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OLD_TAG: ${{ inputs.old_tag }}
+          NEW_TAG: ${{ inputs.new_tag }}
+        run: |
+          mkdir -p apk-check/old apk-check/new
+          gh release download "$OLD_TAG" --repo "$REPO" --pattern "*.apk" --dir apk-check/old
+          gh release download "$NEW_TAG" --repo "$REPO" --pattern "*.apk" --dir apk-check/new
+          OLD_APK=$(find apk-check/old -name '*.apk' -print -quit)
+          NEW_APK=$(find apk-check/new -name '*.apk' -print -quit)
+          test -n "$OLD_APK" && test -n "$NEW_APK"
+          echo "OLD_APK=$OLD_APK" >> "$GITHUB_ENV"
+          echo "NEW_APK=$NEW_APK" >> "$GITHUB_ENV"
+
+      - name: Compare signing certificates
+        run: |
+          {
+            echo "APK signing certificate comparison"
+            echo "Old tag: ${{ inputs.old_tag }}"
+            echo "New tag: ${{ inputs.new_tag }}"
+            echo
+            echo "=== OLD APK ==="
+            apksigner verify --print-certs "$OLD_APK"
+            echo
+            echo "=== NEW APK ==="
+            apksigner verify --print-certs "$NEW_APK"
+          } | tee signing-report.txt
+
+      - name: Upload signing report
+        uses: actions/upload-artifact@v4
+        with:
+          name: genjur-signing-certificate-report
+          path: signing-report.txt
+          retention-days: 7
