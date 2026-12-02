@@ -12,6 +12,16 @@ Android analysis assistant for Stockity.
 
 No additional scoring categories are allowed. EMA calculations belong inside Trend; do not create an EMA category.
 
+## Price Action factor
+- Native implementation: `PriceActionAnalyzer` in Kotlin; this Android project has no JavaScript analysis runtime.
+- Input is restricted to OHLC candles currently visible on the chart. The scorer does not fetch history or scroll/pan the chart.
+- Actual candle count is used. Fewer than 15 usable candles returns BUY 50 / SELL 50, label `Data candle kurang`, and marks the factor unreliable.
+- `PriceActionOptions` can omit a clipped first candle, an unwanted last edge candle, and/or the currently forming last candle.
+- Swing pivot uses two candles on each side. Default swing lookback is 10; breakout compares the last closed candle with the previous 5 candles.
+- Sub-signals: swing structure, close breakout, close position in candle range, and body/wick momentum/rejection.
+- BUY and SELL sum to 100; directional score is gradual and capped to 15–85.
+- This is currently a pure scoring module. It must be connected to the screen OCR pipeline before it can affect live app scores. Do not fabricate OHLC from uncertain pixels.
+
 ## Safety and data integrity
 - Never fabricate OHLC from uncertain pixels.
 - Missing or unreliable factor inputs block a signal.
@@ -19,4 +29,4 @@ No additional scoring categories are allowed. EMA calculations belong inside Tre
 - Analysis assistant only; no automatic trading and no financial advice.
 
 ## Build
-GitHub Actions builds a debug APK on push to main and manual dispatch.
+GitHub Actions builds a signed release APK on push to main and manual dispatch.
