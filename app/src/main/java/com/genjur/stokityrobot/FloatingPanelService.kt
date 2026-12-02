@@ -26,11 +26,11 @@ class FloatingPanelService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var panel: View
 
-    private val bg = Color.rgb(7, 16, 29)
-    private val cardBg = Color.rgb(15, 30, 48)
-    private val cyan = Color.rgb(38, 220, 245)
+    private val bg = Color.rgb(18, 38, 56)
+    private val cardBg = Color.rgb(29, 55, 73)
+    private val cyan = Color.rgb(54, 166, 160)
     private val buyGreen = Color.rgb(0, 230, 118)
-    private val muted = Color.rgb(145, 166, 188)
+    private val muted = Color.rgb(170, 190, 198)
     private val white = Color.rgb(239, 247, 255)
     private val amber = Color.rgb(255, 190, 65)
     private val clockHandler = Handler(Looper.getMainLooper())
@@ -77,7 +77,7 @@ class FloatingPanelService : Service() {
     private fun card(title: String, body: View, accent: Int = cyan): LinearLayout {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(cardBg, Color.rgb(35, 58, 79))
+            background = shape(cardBg, Color.rgb(54, 91, 105))
             setPadding(dp(9), dp(7), dp(9), dp(7))
         }
         val heading = text(title.uppercase(), 10f, accent, true)
@@ -97,7 +97,7 @@ class FloatingPanelService : Service() {
     private fun factorCell(name: String): LinearLayout {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(Color.rgb(10, 23, 38))
+            background = shape(Color.rgb(23, 45, 63))
             setPadding(dp(9), dp(8), dp(9), dp(8))
         }
         body.addView(text(name, 11f, white, true))
@@ -111,7 +111,7 @@ class FloatingPanelService : Service() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(bg, Color.rgb(36, 190, 220))
+            background = shape(bg, Color.rgb(54, 166, 160))
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
@@ -153,7 +153,7 @@ class FloatingPanelService : Service() {
         header.addView(readyLabel)
         val minimize = text("  ━  ", 17f, cyan, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(8, 43, 57), Color.rgb(27, 151, 180))
+            background = shape(Color.rgb(28, 68, 75), Color.rgb(54, 166, 160))
             setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener {
                 minimized = !minimized
@@ -249,7 +249,7 @@ class FloatingPanelService : Service() {
         val score = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(8, 43, 57), Color.rgb(27, 151, 180))
+            background = shape(Color.rgb(28, 68, 75), Color.rgb(54, 166, 160))
             setPadding(dp(12), dp(7), dp(12), dp(7))
             addView(text("--", 23f, cyan, true))
             addView(text("SCORE / 100", 8f, muted, true))
@@ -390,7 +390,7 @@ class FloatingPanelService : Service() {
         fun makeFactorCell(name: String): LinearLayout {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = shape(Color.rgb(10, 23, 38))
+                background = shape(Color.rgb(23, 45, 63))
                 setPadding(dp(6), dp(5), dp(6), dp(5))
             }
             cell.addView(text(name, 11f, white, true))
@@ -467,7 +467,7 @@ class FloatingPanelService : Service() {
                 historyRows.addView(row)
                 if (index < minOf(records.length(), 5) - 1) {
                     historyRows.addView(View(this).apply {
-                        setBackgroundColor(Color.rgb(35, 58, 79))
+                        setBackgroundColor(Color.rgb(54, 91, 105))
                         layoutParams = LinearLayout.LayoutParams(-1, dp(1))
                     })
                 }
@@ -546,7 +546,7 @@ class FloatingPanelService : Service() {
         historyBody.addView(historyRows)
         val exportCsv = text("EXPORT LOG CSV", 9f, cyan, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(8, 43, 57), Color.rgb(27, 151, 180))
+            background = shape(Color.rgb(28, 68, 75), Color.rgb(54, 166, 160))
             setPadding(dp(6), dp(4), dp(6), dp(4))
             setOnClickListener {
                 val records = org.json.JSONArray(historyPrefs.getString("signal_history", "[]") ?: "[]")
