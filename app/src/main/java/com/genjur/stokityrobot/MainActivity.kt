@@ -289,26 +289,43 @@ class MainActivity : Activity() {
     private fun checkForUpdate() {
         Thread {
             try {
-                val connection = URL("https://raw.githubusercontent.com/nomplok261-maker/GENJUR-STOKITY-UPDATES/main/version.json").openConnection()
+                val connection = URL("https://api.github.com/repos/nomplok261-maker/GENJUR-ANALISA-STOCKITY/releases/latest").openConnection()
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
-                connection.useCaches = false
-                connection.setRequestProperty("Cache-Control", "no-cache")
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 val data = connection.getInputStream().bufferedReader().use { it.readText() }
                 val json = JSONObject(data)
-                // Never offer an APK built for a different Android application ID.
-                if (json.optString("packageName") != packageName) return@Thread
-                val latestCode = json.getInt("versionCode")
-                val latestName = json.getString("versionName")
-                val apkUrl = json.getString("apkUrl")
-                if (!apkUrl.startsWith("https://")) return@Thread
-                val installedCode = packageManager.getPackageInfo(packageName, 0).versionCode
-                if (latestCode > installedCode) {
+                val latestName = json.optString("tag_name").removePrefix("v")
+                val assets = json.optJSONArray("assets") ?: return@Thread
+                var apkUrl: String? = null
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name")
+                    val url = asset.optString("browser_download_url")
+                    if (name.endsWith(".apk", ignoreCase = true) && url.startsWith("https://")) {
+                        apkUrl = url
+                        break
+                    }
+                }
+                val downloadUrl = apkUrl ?: return@Thread
+                val latestCode = latestName.split(".").mapNotNull { it.toIntOrNull() }
+                val installedName = BuildConfig.VERSION_NAME.split(".").mapNotNull { it.toIntOrNull() }
+                fun compareVersions(a: List<Int>, b: List<Int>): Int {
+                    for (i in 0 until maxOf(a.size, b.size)) {
+                        val av = a.getOrElse(i) { 0 }
+                        val bv = b.getOrElse(i) { 0 }
+                        if (av != bv) return av.compareTo(bv)
+                    }
+                    return 0
+                }
+                if (latestCode.isNotEmpty() && compareVersions(latestCode, installedName) > 0) {
                     runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
                         AlertDialog.Builder(this)
                             .setTitle("Pembaruan GENJUR AI tersedia")
                             .setMessage("Versi terbaru $latestName tersedia. Unduh dan pasang sekarang?")
-                            .setPositiveButton("PERBARUI") { _, _ -> downloadUpdate(apkUrl, latestName) }
+                            .setPositiveButton("PERBARUI") { _, _ -> downloadUpdate(downloadUrl, latestName) }
                             .setNegativeButton("NANTI", null)
                             .show()
                     }
