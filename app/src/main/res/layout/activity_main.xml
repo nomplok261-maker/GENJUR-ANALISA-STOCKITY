@@ -1,34 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#20272B" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="GENJUR ANALISA" android:textColor="#E6E7E2" android:textStyle="bold" android:textSize="22sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="STOCKITY • VISUAL CHART READER" android:textColor="#AEB9B5" android:textSize="12sp" />
-        <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:padding="16dp" android:background="#303B40"
-            android:text="SIAP MEMBACA CHART" android:textColor="#A8C0B3" android:textStyle="bold" />
-        <Button android:id="@+id/startCaptureButton" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:text="MULAI PEMBACAAN CHART" android:textColor="#E9ECE7" android:backgroundTint="#526B61" />
-        <Button android:id="@+id/stopCaptureButton" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="HENTIKAN PEMBACAAN" android:textColor="#E9ECE7" android:backgroundTint="#46545A" />
-        <TextView android:id="@+id/scoreText" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:padding="14dp" android:background="#303B40"
-            android:text="PRICE ACTION • BUY — / SELL — • WAIT" android:textColor="#E6E7E2" android:textStyle="bold" android:textSize="16sp" />
-        <TextView android:id="@+id/detailText" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Izinkan screen capture lalu pindah ke chart Stockity."
-            android:textColor="#AEB9B5" android:textSize="13sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="22dp" android:text="FAKTOR PENILAIAN (8)" android:textColor="#E6E7E2" android:textStyle="bold" />
-        <TextView android:id="@+id/factorsText" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:lineSpacingExtra="7dp"
-            android:text="Trend —\nMomentum —\nRSI —\nMACD —\nCandlestick —\nSupport / Resistance —\nPrice Action —\nVolatility —"
-            android:textColor="#D0D6D2" android:textSize="14sp" />
-        <Button android:id="@+id/updateButton" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:text="PERIKSA PEMBARUAN APLIKASI"
-            android:textColor="#E9ECE7" android:backgroundTint="#526B61" />
-    </LinearLayout>
-</ScrollView>
+    android:orientation="vertical" android:padding="20dp" android:background="#101820">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="GENJUR ANALISA" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="22sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="STOCKITY • CRYPTO IDX / EUR/USD" android:textColor="#9FB0BE" android:textSize="12sp" />
+    <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="28dp" android:padding="16dp" android:background="#1C2A35"
+        android:text="MENUNGGU DATA MARKET" android:textColor="#19B6A4" android:textStyle="bold" />
+    <Button android:id="@+id/updateButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:text="PERIKSA PEMBARUAN APLIKASI" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="20dp" android:text="FAKTOR PENILAIAN (8)" android:textColor="#FFFFFF" android:textStyle="bold" />
+    <TextView android:id="@+id/factorsText" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:lineSpacingExtra="8dp"
+        android:text="Trend —\nMomentum —\nRSI —\nMACD —\nCandlestick —\nSupport / Resistance —\nPrice Action —\nVolatility —"
+        android:textColor="#D5DEE5" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp"
+        android:text="Skor BUY: —     Skor SELL: —\nSinyal: WAIT" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+</LinearLayout>
