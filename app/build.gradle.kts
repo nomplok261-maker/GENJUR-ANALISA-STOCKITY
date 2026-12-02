@@ -8,8 +8,8 @@ android {
         applicationId = "com.genjur.analisa.stockity"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = providers.gradleProperty("appVersionCode").orElse("3").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("1.0.2").get()
     }
     buildTypes {
         getByName("release") { isMinifyEnabled = false }
