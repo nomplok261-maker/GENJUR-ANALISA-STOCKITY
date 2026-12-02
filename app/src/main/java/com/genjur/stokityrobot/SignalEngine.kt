@@ -248,20 +248,13 @@ object VisualFactorEngine {
             else -> "Di tengah rentang visual"
         }
 
-        val structure = ordered.takeLast(8)
-        var higher = 0
-        var lower = 0
-        for (i in 1 until structure.size) {
-            if (structure[i].topY < structure[i - 1].topY) higher++
-            if (structure[i].bottomY < structure[i - 1].bottomY) higher++
-            if (structure[i].topY > structure[i - 1].topY) lower++
-            if (structure[i].bottomY > structure[i - 1].bottomY) lower++
-        }
-        val priceAction = when {
-            higher >= 8 -> "Struktur visual higher high/low"
-            lower >= 8 -> "Struktur visual lower high/low"
-            else -> "Struktur visual belum tegas"
-        }
+        val structureBars = ordered.takeLast(40)
+        val visibleAverageRange = structureBars.map {
+            (it.bottomY - it.topY).coerceAtLeast(1).toDouble()
+        }.average().coerceAtLeast(1.0)
+        val priceAction = VisualSignalEngine.detectPriceActionStructure(
+            structureBars, visibleAverageRange
+        ).second
 
         val heights = recent.map { (it.bottomY - it.topY).coerceAtLeast(1).toDouble() }
         val baseline = heights.dropLast(5).takeLast(10).average().takeIf { it.isFinite() && it > 0.0 } ?: heights.average()
