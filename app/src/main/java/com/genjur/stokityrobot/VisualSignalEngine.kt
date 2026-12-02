@@ -210,27 +210,47 @@ object VisualSignalEngine {
             if (isSwingHigh) swingHighs.add(pivot.topY)
             if (isSwingLow) swingLows.add(pivot.bottomY)
         }
-        if (swingHighs.size < 2 || swingLows.size < 2) {
-            return 0.0 to "Swing terkonfirmasi belum cukup • netral"
-        }
 
+        // Evaluate each confirmed swing family independently. One clear HH/HL
+        // or LH/LL sequence can contribute partially while the other side forms.
         val tolerance = (averageRange * 0.12).coerceAtLeast(2.0)
-        val previousHigh = swingHighs[swingHighs.lastIndex - 1].toDouble()
-        val latestHigh = swingHighs.last().toDouble()
-        val previousLow = swingLows[swingLows.lastIndex - 1].toDouble()
-        val latestLow = swingLows.last().toDouble()
+        val highSignal = if (swingHighs.size >= 2) {
+            val previous = swingHighs[swingHighs.lastIndex - 1].toDouble()
+            val latest = swingHighs.last().toDouble()
+            when {
+                latest < previous - tolerance -> 1
+                latest > previous + tolerance -> -1
+                else -> 0
+            }
+        } else 0
+        val lowSignal = if (swingLows.size >= 2) {
+            val previous = swingLows[swingLows.lastIndex - 1].toDouble()
+            val latest = swingLows.last().toDouble()
+            when {
+                latest < previous - tolerance -> 1
+                latest > previous + tolerance -> -1
+                else -> 0
+            }
+        } else 0
 
-        // Screen Y is inverted: a smaller Y is a higher market price.
-        val higherHigh = latestHigh < previousHigh - tolerance
-        val higherLow = latestLow < previousLow - tolerance
-        val lowerHigh = latestHigh > previousHigh + tolerance
-        val lowerLow = latestLow > previousLow + tolerance
-
+        // Screen Y is inverted: smaller swing Y means a higher market price.
         return when {
-            higherHigh && higherLow -> 0.8 to "HH + HL terkonfirmasi • bullish"
-            lowerHigh && lowerLow -> -0.8 to "LH + LL terkonfirmasi • bearish"
-            higherHigh && lowerLow -> 0.0 to "HH + LL • struktur melebar / campuran"
-            lowerHigh && higherLow -> 0.0 to "LH + HL • konsolidasi / campuran"
+            highSignal > 0 && lowSignal > 0 ->
+                0.8 to "HH + HL terkonfirmasi • bullish kuat"
+            highSignal < 0 && lowSignal < 0 ->
+                -0.8 to "LH + LL terkonfirmasi • bearish kuat"
+            highSignal > 0 && lowSignal == 0 ->
+                0.4 to "HH terkonfirmasi • bullish parsial"
+            lowSignal > 0 && highSignal == 0 ->
+                0.4 to "HL terkonfirmasi • bullish parsial"
+            highSignal < 0 && lowSignal == 0 ->
+                -0.4 to "LH terkonfirmasi • bearish parsial"
+            lowSignal < 0 && highSignal == 0 ->
+                -0.4 to "LL terkonfirmasi • bearish parsial"
+            highSignal > 0 && lowSignal < 0 ->
+                0.0 to "HH + LL • struktur melebar / campuran"
+            highSignal < 0 && lowSignal > 0 ->
+                0.0 to "LH + HL • konsolidasi / campuran"
             else -> 0.0 to "Swing belum searah • netral"
         }
     }
