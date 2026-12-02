@@ -196,42 +196,74 @@ object VisualSignalEngine {
         input: List<ChartCandleDetector.VisualBar>,
         averageRange: Double
     ): Pair<Double, String> {
-        val structureBars = input.sortedBy { it.centerX }.takeLast(40)
-        if (structureBars.size < 8) return 0.0 to "Swing belum cukup • netral"
+        // Only bars present in the supplied screen capture are considered.
+        // Two bars to the right confirm a pivot; no off-screen/history data is fetched.
+        val bars = input.sortedBy { it.centerX }.takeLast(40)
+        if (bars.size < 12) return 0.0 to "Candle terlihat belum cukup • netral"
 
-        val swingHighs = mutableListOf<Int>()
-        val swingLows = mutableListOf<Int>()
-        for (i in 2 until structureBars.size - 2) {
-            val pivot = structureBars[i]
-            val isSwingHigh = (i - 2 until i).all { structureBars[it].topY >= pivot.topY } &&
-                (i + 1..i + 2).all { structureBars[it].topY >= pivot.topY }
-            val isSwingLow = (i - 2 until i).all { structureBars[it].bottomY <= pivot.bottomY } &&
-                (i + 1..i + 2).all { structureBars[it].bottomY <= pivot.bottomY }
-            if (isSwingHigh) swingHighs.add(pivot.topY)
-            if (isSwingLow) swingLows.add(pivot.bottomY)
+        data class Pivot(val index: Int, val y: Double)
+        val highs = mutableListOf<Pivot>()
+        val lows = mutableListOf<Pivot>()
+        for (i in 2 until bars.size - 2) {
+            val current = bars[i]
+            val swingHigh = (i - 2 until i).all { bars[it].topY >= current.topY } &&
+                (i + 1..i + 2).all { bars[it].topY >= current.topY }
+            val swingLow = (i - 2 until i).all { bars[it].bottomY <= current.bottomY } &&
+                (i + 1..i + 2).all { bars[it].bottomY <= current.bottomY }
+            if (swingHigh) highs.add(Pivot(i, current.topY.toDouble()))
+            if (swingLow) lows.add(Pivot(i, current.bottomY.toDouble()))
         }
-        if (swingHighs.size < 2 || swingLows.size < 2) {
+        if (highs.size < 2 || lows.size < 2) {
             return 0.0 to "Swing terkonfirmasi belum cukup • netral"
         }
 
-        val tolerance = (averageRange * 0.12).coerceAtLeast(2.0)
-        val previousHigh = swingHighs[swingHighs.lastIndex - 1].toDouble()
-        val latestHigh = swingHighs.last().toDouble()
-        val previousLow = swingLows[swingLows.lastIndex - 1].toDouble()
-        val latestLow = swingLows.last().toDouble()
+        // Y is inverted on Android screenshots: lower Y means a higher price.
+        val tolerance = (averageRange.coerceAtLeast(1.0) * 0.18).coerceAtLeast(2.0)
+        val oldHigh = highs[highs.lastIndex - 1]
+        val newHigh = highs.last()
+        val oldLow = lows[lows.lastIndex - 1]
+        val newLow = lows.last()
+        val hh = newHigh.y < oldHigh.y - tolerance
+        val lh = newHigh.y > oldHigh.y + tolerance
+        val hl = newLow.y < oldLow.y - tolerance
+        val ll = newLow.y > oldLow.y + tolerance
 
-        // Screen Y is inverted: a smaller Y is a higher market price.
-        val higherHigh = latestHigh < previousHigh - tolerance
-        val higherLow = latestLow < previousLow - tolerance
-        val lowerHigh = latestHigh > previousHigh + tolerance
-        val lowerLow = latestLow > previousLow + tolerance
+        val last = bars.last()
+        val previous = bars[bars.lastIndex - 1]
+        val body = (last.bodyBottomY - last.bodyTopY).coerceAtLeast(1).toDouble()
+        val lowerWick = (last.bottomY - last.bodyBottomY).coerceAtLeast(0).toDouble()
+        val upperWick = (last.bodyTopY - last.topY).coerceAtLeast(0).toDouble()
+        val lastHigh = newHigh.y
+        val lastLow = newLow.y
+
+        // A breakout requires the previous visible close to be on the old side
+        // and the latest visible close to finish beyond the confirmed swing level.
+        val bullishBreakout = previous.closeY >= lastHigh - tolerance &&
+            last.closeY < lastHigh - tolerance
+        val bearishBreakout = previous.closeY <= lastLow + tolerance &&
+            last.closeY > lastLow + tolerance
+
+        // Rejection is only credited when the visible wick tests a confirmed
+        // swing level and the candle body closes back away from that level.
+        val bullishRejection = last.bullish && lowerWick >= body * 0.6 &&
+            last.bottomY >= lastLow - tolerance &&
+            last.closeY < lastLow - tolerance * 0.2
+        val bearishRejection = !last.bullish && upperWick >= body * 0.6 &&
+            last.topY <= lastHigh + tolerance &&
+            last.closeY > lastHigh + tolerance * 0.2
 
         return when {
-            higherHigh && higherLow -> 0.8 to "HH + HL terkonfirmasi • bullish"
-            lowerHigh && lowerLow -> -0.8 to "LH + LL terkonfirmasi • bearish"
-            higherHigh && lowerLow -> 0.0 to "HH + LL • struktur melebar / campuran"
-            lowerHigh && higherLow -> 0.0 to "LH + HL • konsolidasi / campuran"
-            else -> 0.0 to "Swing belum searah • netral"
+            bullishBreakout -> 1.0 to "Breakout resistance swing • bullish"
+            bearishBreakout -> -1.0 to "Breakout support swing • bearish"
+            hh && hl -> 0.8 to "HH + HL terkonfirmasi • bullish"
+            lh && ll -> -0.8 to "LH + LL terkonfirmasi • bearish"
+            bullishRejection -> 0.65 to "Bullish rejection di area support swing"
+            bearishRejection -> -0.65 to "Bearish rejection di area resistance swing"
+            hh && ll -> 0.0 to "HH + LL • struktur melebar / campuran"
+            lh && hl -> 0.0 to "LH + HL • konsolidasi / campuran"
+            !hh && !lh && !hl && !ll ->
+                0.0 to "Swing relatif sejajar • konsolidasi / netral"
+            else -> 0.0 to "Struktur swing belum searah • netral"
         }
     }
 
