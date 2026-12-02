@@ -206,10 +206,13 @@ object VisualSignalEngine {
         val lows = mutableListOf<Pivot>()
         for (i in 2 until bars.size - 2) {
             val current = bars[i]
-            val swingHigh = (i - 2 until i).all { bars[it].topY >= current.topY } &&
-                (i + 1..i + 2).all { bars[it].topY >= current.topY }
-            val swingLow = (i - 2 until i).all { bars[it].bottomY <= current.bottomY } &&
-                (i + 1..i + 2).all { bars[it].bottomY <= current.bottomY }
+            // Strict comparisons avoid treating every candle in a flat plateau
+            // as a separate pivot. Screen Y grows downward: highs are local minima,
+            // while lows are local maxima.
+            val swingHigh = (i - 2 until i).all { bars[it].topY > current.topY } &&
+                (i + 1..i + 2).all { bars[it].topY > current.topY }
+            val swingLow = (i - 2 until i).all { bars[it].bottomY < current.bottomY } &&
+                (i + 1..i + 2).all { bars[it].bottomY < current.bottomY }
             if (swingHigh) highs.add(Pivot(i, current.topY.toDouble()))
             if (swingLow) lows.add(Pivot(i, current.bottomY.toDouble()))
         }
