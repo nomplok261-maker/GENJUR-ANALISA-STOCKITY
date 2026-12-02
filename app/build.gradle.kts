@@ -2,6 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
 android {
     namespace = "com.genjur.stokityrobot"
+    buildFeatures { buildConfig = true }
     compileSdk = 35
     defaultConfig {
         applicationId = "com.genjur.analisa.stockity"
