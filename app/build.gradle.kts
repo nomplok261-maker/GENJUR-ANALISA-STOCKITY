@@ -1,38 +1,28 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+
 android {
-    namespace = "com.genjur.analisa"
+    // Keep the source namespace so the copied Kotlin code and generated R references remain compatible.
+    namespace = "com.genjur.stokityrobot"
     compileSdk = 35
     defaultConfig {
+        // New application ID: installs separately from the original GENJUR APK.
         applicationId = "com.genjur.analisa.stockity"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 1
+        versionName = "1.0.0"
     }
-    signingConfigs {
-        create("release") {
-            storeFile = file("../signing/genjur-update.jks")
-            storePassword = "GenjurUpdate2026!"
-            keyAlias = "genjur"
-            keyPassword = "GenjurUpdate2026!"
-        }
-    }
-    buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("release") }
-        getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-        }
+    buildTypes { getByName("release") { isMinifyEnabled = false } }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
