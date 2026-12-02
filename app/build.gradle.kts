@@ -6,12 +6,12 @@ android {
     namespace = "com.genjur.analisa"
     compileSdk = 35
     defaultConfig {
-        // Unique package so this baseline installs beside the existing GENJUR app.
+        // Keep the unique applicationId so this app installs beside the legacy GENJUR app.
         applicationId = "com.genjur.analisa.stockity.v100"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
