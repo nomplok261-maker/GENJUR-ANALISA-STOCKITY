@@ -1,7 +1,7 @@
-name: Android Signed APK Build
+name: GENJUR Analisa v1.0.0 APK Build
 on:
   push:
-    branches: [main]
+    branches: [main, genjur-v1.0.0-baseline]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,9 +26,9 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build signed APK
+      - name: Build release APK
         run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: genjur-analisa-release
+          name: genjur-analisa-v1.0.0-baseline
           path: app/build/outputs/apk/release/app-release.apk
