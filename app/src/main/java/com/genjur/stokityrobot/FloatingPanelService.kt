@@ -629,7 +629,7 @@ class FloatingPanelService : Service() {
             }
         }
 
-        fun showWaiting() {
+        fun showWaiting(reason: String = "Menunggu sinyal valid") {
             val now = System.currentTimeMillis()
             if (activeSignalDirection != null && now < expiryAtMillis) return
             activeSignalDirection = null
@@ -637,7 +637,7 @@ class FloatingPanelService : Service() {
             expiryAtMillis = 0L
             signalDirectionView.text = "⏸ WAIT"
             signalDirectionView.setTextColor(amber)
-            signalSubtitleView.text = "Menunggu sinyal valid"
+            signalSubtitleView.text = "WAIT • $reason"
             compactSignalView.text = "⏸ WAIT"
             compactSignalView.setTextColor(amber)
             expiryCountdownView.text = "1 MENIT"
@@ -662,14 +662,15 @@ class FloatingPanelService : Service() {
                 }
                 refreshSignalScoreVisibility()
 
+                val visualReason = intent.getStringExtra(EXTRA_REASON)
+                    ?: "Skor analisis belum tersedia"
                 if (buyScore !in 0..100 || sellScore !in 0..100) {
-                    showWaiting()
+                    showWaiting(visualReason)
                     compactSignalView.text = "⏸ WAIT"
                     compactSignalView.setTextColor(amber)
                     return
                 }
                 val difference = kotlin.math.abs(buyScore - sellScore)
-                val visualReason = intent.getStringExtra(EXTRA_REASON) ?: "Selisih BUY-SELL $difference poin"
                 val visualDirection = intent.getStringExtra(EXTRA_DIRECTION) ?: "WAIT"
                 if (visualDirection == "WAIT" || difference < MIN_SIGNAL_DIFFERENCE) {
                     if (activeSignalDirection != null && System.currentTimeMillis() < expiryAtMillis) return
@@ -679,8 +680,7 @@ class FloatingPanelService : Service() {
                     compactSignalView.setTextColor(amber)
                     latestAnalysisScore = maxOf(buyScore, sellScore).toString()
                     refreshSignalScoreVisibility()
-                    signalSubtitleView.text = "WAIT • $visualReason"
-                    showWaiting()
+                    showWaiting(visualReason)
                     return
                 }
 
