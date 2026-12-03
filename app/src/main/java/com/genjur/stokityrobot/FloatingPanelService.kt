@@ -369,9 +369,8 @@ class FloatingPanelService : Service() {
         val sellScoreBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(sellScoreValue); addView(text("Skor SELL", 9f, muted)) }
         val differenceBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val differenceValue = text("-- poin", 16f, white, true)
-        val differenceStatus = text("Menunggu skor", 9f, muted)
-        differenceBody.addView(differenceValue)
-        differenceBody.addView(differenceStatus)
+        // Keep only the numeric BUY/SELL score gap in this card.
+        // Signal explanations and status are already shown in ANALISIS SINYAL.
 
         scoreSides.addView(card("BUY", buyScoreBody, cyan),
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(3) })
