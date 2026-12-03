@@ -625,6 +625,9 @@ class FloatingPanelService : Service() {
 
         fun showWaiting(reason: String = "Menunggu sinyal valid") {
             val now = System.currentTimeMillis()
+            // Do not let market/status refreshes overwrite any active snapshot,
+            // including a WAIT snapshot that has no active BUY/SELL direction.
+            if (signalScoreVisibleUntilMillis > now) return
             if (activeSignalDirection != null && now < expiryAtMillis) return
             activeSignalDirection = null
             entryAtMillis = 0L
@@ -725,7 +728,6 @@ class FloatingPanelService : Service() {
                     lastSoundIssuedAt = issued
                     SignalSound.play(this@FloatingPanelService, calculatedDirection)
                 }
-                val scoreNumber = maxOf(buyScore, sellScore)
                 // Mark this directional snapshot active only after all snapshot fields
                 // have been written from the same frame.
                 activeSignalDirection = calculatedDirection
