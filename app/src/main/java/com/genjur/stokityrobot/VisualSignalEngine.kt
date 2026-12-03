@@ -154,13 +154,10 @@ object VisualSignalEngine {
             volatilityRatio in 0.75..1.8 -> 1.0
             else -> 0.5
         }
-        // Volatility measures whether movement is orderly; direction comes
-        // from net five-candle displacement, not the average candle body.
-        val recentFive = bars.takeLast(5)
-        val netUpwardPixels = recentFive.first().closeY - recentFive.last().closeY
-        val totalRangePixels = recentFive.sumOf { (it.bottomY - it.topY).coerceAtLeast(1) }.toDouble()
-        val directionalEfficiency = (netUpwardPixels / totalRangePixels).coerceIn(-1.0, 1.0)
-        val volatilityBias = (directionalEfficiency * volatilityQuality).coerceIn(-1.0, 1.0)
+        // Volatility is a non-directional market-condition filter.
+        // It must never add BUY or SELL bias; extreme conditions suppress a signal.
+        val volatilityBlocked = volatilityQuality == 0.0
+        val volatilityBias = 0.0
 
         data class WeightedFactor(val name: String, val strength: Double, val weight: Int)
         // Human-readable visual readings are separate from weighted BUY/SELL scores.
@@ -192,7 +189,9 @@ object VisualSignalEngine {
             else -> "Pola campuran • candle belum searah"
         } + " • keyakinan " + (last3.map { it.confidence }.average() * 100).toInt() + "%"
         val volatilityDescription = when {
-            volatilityRatio < 0.75 -> "Volatilitas rendah • candle mengecil"
+            volatilityRatio < 0.45 -> "Volatilitas sangat rendah • sinyal ditahan"
+            volatilityRatio > 2.8 -> "Volatilitas ekstrem • sinyal ditahan"
+            volatilityRatio < 0.75 -> "Volatilitas rendah • pergerakan melemah"
             volatilityRatio > 1.8 -> "Volatilitas tinggi • candle melebar"
             else -> "Volatilitas sedang • rentang relatif stabil"
         }
@@ -213,8 +212,9 @@ object VisualSignalEngine {
         val sell = 100 - buy
         val difference = abs(buy - sell)
         val neutral = rsiValue in 40.0..60.0 && abs(macdValue) / span < MACD_NEUTRAL_RATIO
-        val direction = if (!neutral && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
+        val direction = if (!neutral && !volatilityBlocked && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
         val reason = when {
+            volatilityBlocked -> "Filter volatilitas: kondisi pasar terlalu sepi atau ekstrem"
             neutral -> "Filter netral: RSI " + rsiValue.toInt() + " di 40–60 dan MACD mendekati nol"
             direction != "WAIT" -> "Skor " + direction + " unggul " + difference + " poin (ambang " + threshold + ")"
             else -> "Selisih BUY-SELL " + difference + " poin, perlu minimal " + threshold
