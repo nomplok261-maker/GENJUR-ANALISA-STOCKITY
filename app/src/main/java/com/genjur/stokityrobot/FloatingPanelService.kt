@@ -834,13 +834,33 @@ class FloatingPanelService : Service() {
                     if (liveBuy in 0..100 && liveSell in 0..100) {
                         buyScoreValue.text = "$liveBuy / 100"
                         sellScoreValue.text = "$liveSell / 100"
-                        differenceValue.text = "${kotlin.math.abs(liveBuy - liveSell)} poin"
+                        val liveDifference = kotlin.math.abs(liveBuy - liveSell)
+                        differenceValue.text = "$liveDifference poin"
                         differenceStatus.text = "ANALISIS TERBARU • $liveDirection • $liveReason"
-                        differenceStatus.setTextColor(when (liveDirection) {
+                        val liveSignalColor = when (liveDirection) {
                             "BUY" -> buyGreen
                             "SELL" -> Color.rgb(255, 82, 104)
                             else -> amber
-                        })
+                        }
+                        differenceStatus.setTextColor(liveSignalColor)
+                        // Keep the signal card and score cards on the exact same live frame.
+                        // This is an analysis indication, not an entry order; the scheduled
+                        // M5 signal snapshot below still controls the actual entry/expiry.
+                        signalDirectionView.text = when (liveDirection) {
+                            "BUY" -> "↑  BUY"
+                            "SELL" -> "↓  SELL"
+                            else -> "⏸  WAIT"
+                        }
+                        signalDirectionView.setTextColor(liveSignalColor)
+                        compactSignalView.text = when (liveDirection) {
+                            "BUY" -> "↑ BUY"
+                            "SELL" -> "↓ SELL"
+                            else -> "⏸ WAIT"
+                        }
+                        compactSignalView.setTextColor(liveSignalColor)
+                        signalSubtitleView.text = "ANALISIS TERBARU • $liveDirection • $liveBuy/$liveSell • $liveReason"
+                        expiryCountdownView.text = if (liveDirection == "WAIT") "TUNGGU KONFIRMASI" else "BELUM ENTRY"
+                        expiryCountdownView.setTextColor(amber)
                         if (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis) {
                             latestAnalysisScore = maxOf(liveBuy, liveSell).toString()
                         }
