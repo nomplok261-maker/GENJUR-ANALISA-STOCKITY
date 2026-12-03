@@ -54,7 +54,7 @@ internal object StockityTimerParser {
     private fun secondsAfterLabel(text: String, label: Regex): Int? {
         val match = label.find(text) ?: return null
         val tail = text.substring(match.range.last + 1).take(48)
-        val timer = Regex("""(?<!\\d)(\\d{1,2})\\s*[:.]\\s*(\\d{2})(?!\\d)""")
+        val timer = Regex("""(?<!\d)(\d{1,2})\s*[:.]\s*(\d{2})(?!\d)""")
             .find(tail) ?: return null
         val minutes = timer.groupValues[1].toIntOrNull() ?: return null
         val seconds = timer.groupValues[2].toIntOrNull() ?: return null
@@ -66,11 +66,11 @@ internal object StockityTimerParser {
         val normalized = text.replace('：', ':').replace('。', '.')
         val buy = secondsAfterLabel(
             normalized,
-            Regex("""(?i)waktu\\s+untuk\\s+membeli\\s*[:：-]?""")
+            Regex("""(?i)waktu\s+untuk\s+membeli\s*[:：-]?""")
         ) ?: return null
         val expiry = secondsAfterLabel(
             normalized,
-            Regex("""(?i)(?:hingga\\s+)?kedaluwarsa\\s*[:：-]?""")
+            Regex("""(?i)(?:hingga\s+)?kedaluwarsa\s*[:：-]?""")
         ) ?: return null
         if (expiry <= buy) return null
         return StockityVisibleTimers(buy, expiry)
@@ -624,17 +624,17 @@ class ScreenReaderService : Service() {
 }
 
 object MarketTextParser {
-    private val pairPattern = Regex("\\b([A-Z]{3})\\s*[/_-]\\s*([A-Z]{3})(?:\\s*\\(?OTC\\)?)?\\b")
-    private val compactForexPattern = Regex("\\b([A-Z]{6})\\b")
+    private val pairPattern = Regex("\b([A-Z]{3})\s*[/_-]\s*([A-Z]{3})(?:\s*\(?OTC\)?)?\b")
+    private val compactForexPattern = Regex("\b([A-Z]{6})\b")
     private val currencyCodes = setOf(
         "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "CNY", "CNH",
         "HKD", "SGD", "INR", "KRW", "THB", "IDR", "MYR", "PHP", "VND", "TWD",
         "TRY", "ZAR", "MXN", "BRL", "RUB", "PLN", "CZK", "HUF", "SEK", "NOK",
         "DKK", "ISK", "ILS", "AED", "SAR", "QAR", "KWD", "BHD", "OMR"
     )
-    private val payoutPattern = Regex("(?:[5-9]\\d|100)\\s*%")
-    private val otcSuffixPattern = Regex("^([A-Z][A-Z0-9 .&'/-]{1,35}?)\\s*(?:\\(OTC\\)|OTC)$")
-    private val indexPattern = Regex("^(US|UK|GER|DE|JP|JAPAN|HONG KONG|AUS|EURO|FRANCE|CHINA)\\s*(?:TECH\\s*)?\\d{1,5}(?:\\s+(?:INDEX|IDX))?$")
+    private val payoutPattern = Regex("(?:[5-9]\d|100)\s*%")
+    private val otcSuffixPattern = Regex("^([A-Z][A-Z0-9 .&'/-]{1,35}?)\s*(?:\(OTC\)|OTC)$")
+    private val indexPattern = Regex("^(US|UK|GER|DE|JP|JAPAN|HONG KONG|AUS|EURO|FRANCE|CHINA)\s*(?:TECH\s*)?\d{1,5}(?:\s+(?:INDEX|IDX))?$")
     private val knownAssets = listOf(
         "BITCOIN CASH", "BITCOIN", "ETHEREUM", "LITECOIN", "RIPPLE",
         "FC BARCELONA TOKEN", "PANCAKE SWAP", "UNISWAP", "KUSAMA",
@@ -659,7 +659,7 @@ object MarketTextParser {
     /** Parse labels present in this OCR frame only; never consult a saved market catalog. */
     fun findMarkets(text: String): List<String> {
         val rawLines = text.uppercase(Locale.ROOT).lines()
-            .map { it.trim().replace(Regex("\\s+"), " ") }
+            .map { it.trim().replace(Regex("\s+"), " ") }
             .filter { it.isNotBlank() }
 
         // OCR sometimes places the OTC badge on its own line below the asset name.
@@ -667,8 +667,8 @@ object MarketTextParser {
         // market identity is preserved without inventing names from a catalog.
         val lines = mutableListOf<String>()
         for (line in rawLines) {
-            val standaloneOtc = Regex("^\\(?OTC\\)?(?:\\s+(?:[5-9]\\d|100)\\s*%)?$").matches(line)
-            val standalonePayout = Regex("^(?:[5-9]\\d|100)\\s*%$").matches(line)
+            val standaloneOtc = Regex("^\(?OTC\)?(?:\s+(?:[5-9]\d|100)\s*%)?$").matches(line)
+            val standalonePayout = Regex("^(?:[5-9]\d|100)\s*%$").matches(line)
             if ((standaloneOtc || standalonePayout) && lines.isNotEmpty()) {
                 lines[lines.lastIndex] = lines.last() + " " + line
             } else {
@@ -683,9 +683,9 @@ object MarketTextParser {
             // the live Stockity chip may follow it (e.g. "MARKET: EUR/USD CRYPTO IDX 83%").
             // Keep any genuine chip that appears before the overlay field as well.
             val line = rawLine.replace(
-                Regex("\\bMARKET\\s*:?\\s*(?:[A-Z]{3}\\s*[/_-]\\s*[A-Z]{3}(?:\\s+OTC)?|--)?"),
+                Regex("\bMARKET\s*:?\s*(?:[A-Z]{3}\s*[/_-]\s*[A-Z]{3}(?:\s+OTC)?|--)?"),
                 " "
-            ).replace(Regex("\\s+"), " ").trim()
+            ).replace(Regex("\s+"), " ").trim()
             if (line.isBlank()) continue
             // Also ignore a cached value when OCR puts it on the line after MARKET.
             if (lineIndex > 0 && lines[lineIndex - 1].trim().removeSuffix(":") == "MARKET") continue
@@ -724,7 +724,7 @@ object MarketTextParser {
             if (payout != null) {
                 val candidate = line.substring(0, payout.range.first)
                     .replace(Regex("[^A-Z0-9 /_()&'.-]"), " ")
-                    .replace(Regex("\\s+"), " ")
+                    .replace(Regex("\s+"), " ")
                     .trim(' ', '/', '_', '-')
                     .trim()
                 // OCR can prepend a stray leading digit to the visible "Crypto IDX"
@@ -743,7 +743,7 @@ object MarketTextParser {
 
             val otc = otcSuffixPattern.matchEntire(line)
             if (otc != null) {
-                val candidate = otc.groupValues[1].trim().replace(Regex("\\s+"), " ")
+                val candidate = otc.groupValues[1].trim().replace(Regex("\s+"), " ")
                 if (isMarketCandidate(candidate)) found.add(candidate + " OTC")
             }
 
@@ -773,11 +773,11 @@ object MarketTextParser {
     fun findPayout(text: String, market: String): String? {
         val lines = mutableListOf<String>()
         val rawLines = text.uppercase(Locale.ROOT).lines()
-            .map { it.trim().replace(Regex("\\s+"), " ") }
+            .map { it.trim().replace(Regex("\s+"), " ") }
             .filter { it.isNotBlank() }
         for (line in rawLines) {
-            val standaloneOtc = Regex("^\\(?OTC\\)?(?:\\s+(?:[5-9]\\d|100)\\s*%)?$").matches(line)
-            val standalonePayout = Regex("^(?:[5-9]\\d|100)\\s*%$").matches(line)
+            val standaloneOtc = Regex("^\(?OTC\)?(?:\s+(?:[5-9]\d|100)\s*%)?$").matches(line)
+            val standalonePayout = Regex("^(?:[5-9]\d|100)\s*%$").matches(line)
             if ((standaloneOtc || standalonePayout) && lines.isNotEmpty()) {
                 lines[lines.lastIndex] = lines.last() + " " + line
             } else {
@@ -788,11 +788,11 @@ object MarketTextParser {
             val payout = payoutPattern.find(line) ?: continue
             val candidate = line.substring(0, payout.range.first)
                 .replace(Regex("[^A-Z0-9 /_()&'.-]"), " ")
-                .replace(Regex("\\s+"), " ")
+                .replace(Regex("\s+"), " ")
                 .trim(' ', '/', '_', '-')
                 .trim()
             if (findMarket(candidate) == market) {
-                return payout.value.replace(Regex("\\s+"), "")
+                return payout.value.replace(Regex("\s+"), "")
             }
         }
         return null
