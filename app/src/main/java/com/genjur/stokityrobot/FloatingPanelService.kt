@@ -155,6 +155,10 @@ class FloatingPanelService : Service() {
         }
         val compactSignalView = text("⏸ WAIT", 11f, amber, true).apply {
             maxLines = 1
+            // Enlarge the signal label visually without changing its measured
+            // layout size, so the compact panel keeps exactly the same height.
+            scaleX = 1.18f
+            scaleY = 1.18f
             setPadding(dp(2), dp(1), dp(2), dp(1))
         }
         val compactCountdownView = text("01:00", 10f, cyan, true).apply {
