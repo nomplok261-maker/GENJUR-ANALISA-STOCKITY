@@ -845,7 +845,7 @@ class FloatingPanelService : Service() {
                 }
                 // A newly recognized market replaces the previous identity immediately.
                 if (detectedMarket != null && detectedMarket != currentScreenMarket &&
-                    (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
+                    (snapshotLockedUntilMillis == 0L || System.currentTimeMillis() >= snapshotLockedUntilMillis)) {
                     currentScreenMarket = detectedMarket
                     currentScreenPayout = null
                     showWaiting()
