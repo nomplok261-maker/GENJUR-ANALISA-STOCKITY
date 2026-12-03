@@ -191,14 +191,6 @@ object VisualSignalEngine {
             last3.none { it.bullish } -> "3 candle terakhir bearish"
             else -> "Pola campuran • candle belum searah"
         } + " • keyakinan " + (last3.map { it.confidence }.average() * 100).toInt() + "%"
-        val srDescription = when {
-            nearSupport && bullishRejection -> "Support teruji • bullish rejection"
-            nearResistance && bearishRejection -> "Resistance teruji • bearish rejection"
-            nearSupport -> "Dekat support teruji • tunggu pantulan"
-            nearResistance -> "Dekat resistance teruji • tunggu penolakan"
-            supportCluster == null && resistanceCluster == null -> "Level swing belum cukup • netral"
-            else -> "Belum dekat level teruji • netral"
-        }
         val volatilityDescription = when {
             volatilityRatio < 0.75 -> "Volatilitas rendah • candle mengecil"
             volatilityRatio > 1.8 -> "Volatilitas tinggi • candle melebar"
