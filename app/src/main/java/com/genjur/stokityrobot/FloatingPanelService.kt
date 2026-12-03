@@ -613,6 +613,8 @@ class FloatingPanelService : Service() {
         var signalScoreVisibleUntilMillis = 0L
         var latestAnalysisScore = "--"
         var activeSignalDirection: String? = null
+        // Locks every published M5 decision (BUY, SELL, or WAIT) until its expiry.
+        var snapshotLockedUntilMillis = 0L
         val signalExpiryHandler = Handler(Looper.getMainLooper())
         var lastSoundIssuedAt = 0L
 
@@ -631,7 +633,8 @@ class FloatingPanelService : Service() {
 
         fun showWaiting() {
             val now = System.currentTimeMillis()
-            if (activeSignalDirection != null && now < expiryAtMillis) return
+            if (now < snapshotLockedUntilMillis) return
+            snapshotLockedUntilMillis = 0L
             activeSignalDirection = null
             entryAtMillis = 0L
             expiryAtMillis = 0L
@@ -671,24 +674,64 @@ class FloatingPanelService : Service() {
                 val difference = kotlin.math.abs(buyScore - sellScore)
                 val visualReason = intent.getStringExtra(EXTRA_REASON) ?: "Selisih BUY-SELL $difference poin"
                 val visualDirection = intent.getStringExtra(EXTRA_DIRECTION) ?: "WAIT"
+                if (entryAt <= issued || expiryAt <= entryAt) {
+                    showWaiting()
+                    return
+                }
+                if (snapshotLockedUntilMillis > System.currentTimeMillis() && issued < snapshotLockedUntilMillis) return
+
                 if (visualDirection == "WAIT" || difference < MIN_SIGNAL_DIFFERENCE) {
-                    if (activeSignalDirection != null && System.currentTimeMillis() < expiryAtMillis) return
+                    // WAIT is a real decision snapshot too: preserve its scores and every
+                    // factor readout/contribution until the same expiry as an ENTRY signal.
+                    snapshotLockedUntilMillis = expiryAt
+                    entryAtMillis = entryAt
+                    expiryAtMillis = expiryAt
+                    activeSignalDirection = null
                     signalDirectionView.text = "⏸  WAIT"
                     signalDirectionView.setTextColor(amber)
                     compactSignalView.text = "⏸ WAIT"
                     compactSignalView.setTextColor(amber)
                     latestAnalysisScore = maxOf(buyScore, sellScore).toString()
+                    buyScoreValue.text = "$buyScore / 100"
+                    sellScoreValue.text = "$sellScore / 100"
+                    differenceValue.text = "$difference poin"
+                    differenceStatus.text = "SKOR DIKUNCI • WAIT"
+                    differenceStatus.setTextColor(amber)
+                    val waitDescriptions = intent.getStringArrayListExtra(EXTRA_VISUAL_FACTORS)
+                    waitDescriptions?.let { values ->
+                        names.forEachIndexed { index, name ->
+                            factorDescriptionViews[name]?.text = values.getOrNull(index) ?: "Menunggu data visual"
+                        }
+                    }
+                    val waitContributions = intent.getStringArrayListExtra(EXTRA_VISUAL_CONTRIBUTIONS)
+                    waitContributions?.let { values ->
+                        names.forEachIndexed { index, name ->
+                            factorContributionViews[name]?.text = values.getOrNull(index) ?: "Menunggu skor"
+                        }
+                    }
                     refreshSignalScoreVisibility()
-                    signalSubtitleView.text = "WAIT • $visualReason"
-                    showWaiting()
+                    signalSubtitleView.text = "WAIT • $visualReason • Terkunci sampai expiry"
+                    val waitMarket = marketValueView.text.toString().takeIf {
+                        it.isNotBlank() && it != "Belum terbaca" && it != "Market tidak terbaca"
+                    } ?: "Market tidak terbaca"
+                    saveSignalHistory(issued, waitMarket, "WAIT", buyScore, sellScore,
+                        waitContributions?.toList().orEmpty())
+                    signalExpiryHandler.removeCallbacksAndMessages(null)
+                    val expectedExpiry = expiryAtMillis
+                    signalExpiryHandler.postDelayed({
+                        if (snapshotLockedUntilMillis == expectedExpiry && System.currentTimeMillis() >= expectedExpiry) {
+                            snapshotLockedUntilMillis = 0L
+                            showWaiting()
+                            differenceStatus.text = "ANALISIS TERBARU • Expiry WAIT tercapai"
+                            differenceStatus.setTextColor(amber)
+                            signalSubtitleView.text = "WAIT • Analisis dibuka kembali"
+                            if (minimized) scoreValueView.text = "--"
+                        }
+                    }, (expiryAtMillis - System.currentTimeMillis()).coerceAtLeast(0L))
                     return
                 }
 
-                val calculatedDirection = visualDirection
-                if (entryAt <= issued || expiryAt <= entryAt) {
-                    showWaiting()
-                    return
-                }
+                val calculatedDirection = visualDirection;
                 // Play once only after a BUY/SELL signal passes every validity check.
                 if (issued > lastSoundIssuedAt) {
                     lastSoundIssuedAt = issued
@@ -713,6 +756,7 @@ class FloatingPanelService : Service() {
                 signalSubtitleView.text = "$calculatedDirection • $buyScore/$sellScore • $visualReason"
                 entryAtMillis = entryAt
                 expiryAtMillis = expiryAt
+                snapshotLockedUntilMillis = expiryAt
                 activeSignalDirection = calculatedDirection
                 // Lock the three comparison cards to the exact scores that issued this signal.
                 // Live OCR and scoring continue; only these displayed values wait for expiry.
@@ -735,6 +779,7 @@ class FloatingPanelService : Service() {
                 val expectedExpiry = expiryAtMillis
                 signalExpiryHandler.postDelayed({
                     if (expiryAtMillis == expectedExpiry && System.currentTimeMillis() >= expectedExpiry) {
+                        snapshotLockedUntilMillis = 0L
                         showWaiting()
                         differenceStatus.text = "ANALISIS TERBARU • Waktu expiry tercapai"
                         differenceStatus.setTextColor(amber)
@@ -768,7 +813,7 @@ class FloatingPanelService : Service() {
                     status.contains("Layar bukan Stockity", ignoreCase = true) ||
                     status.contains("Aplikasi Stockity tidak aktif", ignoreCase = true) ||
                     status.contains("Izin akses penggunaan aplikasi belum diberikan", ignoreCase = true)
-                if (screenIsNotStockity && (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
+                if (screenIsNotStockity && (snapshotLockedUntilMillis == 0L || System.currentTimeMillis() >= snapshotLockedUntilMillis)) {
                     currentScreenMarket = null
                     currentScreenPayout = null
                     showWaiting()
@@ -823,8 +868,7 @@ class FloatingPanelService : Service() {
                 val visualFactors = intent.getStringArrayListExtra(ScreenReaderService.EXTRA_VISUAL_FACTORS)
                 // Full-screen mode freezes only the score/factor presentation.
                 // OCR, market detection, candle analysis and signal processing keep running.
-                val signalSnapshotActive = activeSignalDirection != null &&
-                    System.currentTimeMillis() < expiryAtMillis
+                val signalSnapshotActive = snapshotLockedUntilMillis > System.currentTimeMillis()
                 if (!screenIsNotStockity && minimized && !signalSnapshotActive) {
                     val liveBuy = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_BUY_SCORE, -1)
                     val liveSell = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_SELL_SCORE, -1)
