@@ -617,16 +617,10 @@ class FloatingPanelService : Service() {
         var lastSoundIssuedAt = 0L
 
         fun refreshSignalScoreVisibility(now: Long = System.currentTimeMillis()) {
-            val intervalMillis = 5L * 60_000L
-            val remainder = now % intervalMillis
-            val remainingMillis = if (remainder == 0L) intervalMillis else intervalMillis - remainder
-            val inFinalMinute = remainingMillis in 1L..60_000L
+            // Reveal the score only with the scheduled M5-final-minute signal snapshot.
+            // Keep that exact score visible through the next M1 candle's expiry.
             val withinSignalExpiry = signalScoreVisibleUntilMillis > 0L && now < signalScoreVisibleUntilMillis
-            // Freeze the visible score while the dashboard is full screen.
-            // The reader continues calculating and broadcasting fresh values.
-            if (minimized) {
-                scoreValueView.text = if (inFinalMinute || withinSignalExpiry) latestAnalysisScore else "--"
-            }
+            scoreValueView.text = if (withinSignalExpiry) latestAnalysisScore else "--"
         }
 
         fun showWaiting(reason: String = "Menunggu sinyal valid") {
@@ -823,8 +817,8 @@ class FloatingPanelService : Service() {
                 val visualFactors = intent.getStringArrayListExtra(ScreenReaderService.EXTRA_VISUAL_FACTORS)
                 // Full-screen mode freezes only the score/factor presentation.
                 // OCR, market detection, candle analysis and signal processing keep running.
-                val signalSnapshotActive = activeSignalDirection != null &&
-                    System.currentTimeMillis() < expiryAtMillis
+                val signalSnapshotActive = signalScoreVisibleUntilMillis > 0L &&
+                    System.currentTimeMillis() < signalScoreVisibleUntilMillis
                 if (!screenIsNotStockity && minimized && !signalSnapshotActive) {
                     val liveBuy = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_BUY_SCORE, -1)
                     val liveSell = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_SELL_SCORE, -1)
@@ -843,28 +837,9 @@ class FloatingPanelService : Service() {
                             else -> amber
                         }
                         differenceStatus.setTextColor(liveSignalColor)
-                        // Keep the signal card and score cards on the exact same live frame.
-                        // This is an analysis indication, not an entry order; the scheduled
-                        // M5 signal snapshot below still controls the actual entry/expiry.
-                        signalDirectionView.text = when (liveDirection) {
-                            "BUY" -> "↑  BUY"
-                            "SELL" -> "↓  SELL"
-                            else -> "⏸  WAIT"
-                        }
-                        signalDirectionView.setTextColor(liveSignalColor)
-                        compactSignalView.text = when (liveDirection) {
-                            "BUY" -> "↑ BUY"
-                            "SELL" -> "↓ SELL"
-                            else -> "⏸ WAIT"
-                        }
-                        compactSignalView.setTextColor(liveSignalColor)
-                        signalSubtitleView.text = "ANALISIS TERBARU • $liveDirection • $liveBuy/$liveSell • $liveReason"
-                        expiryCountdownView.text = if (liveDirection == "WAIT") "TUNGGU KONFIRMASI" else "BELUM ENTRY"
-                        expiryCountdownView.setTextColor(amber)
-                        if (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis) {
-                            latestAnalysisScore = maxOf(liveBuy, liveSell).toString()
-                        }
-                        refreshSignalScoreVisibility()
+                        // Live scores remain in the comparison cards only.
+                        // The ANALISIS SINYAL card stays WAIT/-- until the scheduled
+                        // final-minute snapshot arrives, then remains locked through M1 expiry.
                         if (liveContributions != null) names.forEachIndexed { index, name ->
                             factorContributionViews[name]?.text = liveContributions.getOrNull(index) ?: "Menunggu skor"
                         }
