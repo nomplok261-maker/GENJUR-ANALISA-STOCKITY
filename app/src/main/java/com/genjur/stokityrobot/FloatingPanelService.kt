@@ -138,14 +138,29 @@ class FloatingPanelService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
+        // Tighten only the compact text's vertical padding. This balances
+        // the top and bottom whitespace without increasing the mini-panel height.
         val compactMarketView = text("MARKET: --", 9f, cyan, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(2), dp(1), dp(2), dp(1))
         }
-        val compactPayoutView = text("PAYOUT: --", 9f, muted, true).apply { maxLines = 1 }
-        val compactScoreView = text("BUY --  |  SELL --", 9f, white, true).apply { maxLines = 1 }
-        val compactSignalView = text("⏸ WAIT", 11f, amber, true).apply { maxLines = 1 }
-        val compactCountdownView = text("01:00", 10f, cyan, true).apply { maxLines = 1 }
+        val compactPayoutView = text("PAYOUT: --", 9f, muted, true).apply {
+            maxLines = 1
+            setPadding(dp(2), dp(1), dp(2), dp(1))
+        }
+        val compactScoreView = text("BUY --  |  SELL --", 9f, white, true).apply {
+            maxLines = 1
+            setPadding(dp(2), dp(1), dp(2), dp(1))
+        }
+        val compactSignalView = text("⏸ WAIT", 11f, amber, true).apply {
+            maxLines = 1
+            setPadding(dp(2), dp(1), dp(2), dp(1))
+        }
+        val compactCountdownView = text("01:00", 10f, cyan, true).apply {
+            maxLines = 1
+            setPadding(dp(2), dp(1), dp(2), dp(1))
+        }
         val compactStatusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
