@@ -143,21 +143,35 @@ object VisualSignalEngine {
         // Price Action uses confirmed swing structure, not candle-to-candle
         // comparisons. Two bars on the right confirm each pivot and reduce noise.
         val (priceActionBias, priceActionDescription) = detectPriceActionStructure(bars, averageRange)
-        // Eight factor weights total 100%; every displayed score comes from
-        // the same visual candle measurements used by the signal decision.
-        val candleRanges = bars.takeLast(20).map { (it.bottomY - it.topY).coerceAtLeast(1).toDouble() }
-        val baselineRange = candleRanges.dropLast(5).takeLast(10).average().coerceAtLeast(1.0)
-        val recentRange = candleRanges.takeLast(5).average()
-        val volatilityRatio = recentRange / baselineRange
-        val volatilityQuality = when {
-            volatilityRatio < 0.45 || volatilityRatio > 2.8 -> 0.0
-            volatilityRatio in 0.75..1.8 -> 1.0
-            else -> 0.5
+        // Bollinger Bands (20, 2): use visual closes only. The factor is a
+        // non-directional market-condition filter and never adds BUY/SELL bias.
+        val bbPeriod = 20
+        val bbWindows = closes.takeLast(35).windowed(bbPeriod)
+        fun bbWidth(window: List<Double>): Double {
+            val middle = window.average()
+            val variance = window.map { (it - middle) * (it - middle) }.average()
+            val deviation = kotlin.math.sqrt(variance)
+            return 4.0 * deviation // upper-to-lower distance for 2 standard deviations
         }
-        // Volatility is a non-directional market-condition filter.
-        // It must never add BUY or SELL bias; extreme conditions suppress a signal.
-        val volatilityBlocked = volatilityQuality == 0.0
-        val volatilityBias = 0.0
+        val bbWidths = bbWindows.map { bbWidth(it) }
+        val bbBaselineWidth = bbWidths.dropLast(5).takeLast(10).average().coerceAtLeast(1.0)
+        val bbCurrentWidth = bbWidths.last()
+        val bbExpansionRatio = bbCurrentWidth / bbBaselineWidth
+        val bbLastWindow = bbWindows.last()
+        val bbMiddle = bbLastWindow.average()
+        val bbDeviation = kotlin.math.sqrt(bbLastWindow.map { (it - bbMiddle) * (it - bbMiddle) }.average())
+        val bbUpper = bbMiddle + 2.0 * bbDeviation
+        val bbLower = bbMiddle - 2.0 * bbDeviation
+        val bbPosition = when {
+            closes.last() > bbUpper -> "di atas upper band"
+            closes.last() < bbLower -> "di bawah lower band"
+            closes.last() >= bbMiddle -> "di atas middle band"
+            else -> "di bawah middle band"
+        }
+        val bbSqueezed = bbExpansionRatio < 0.45
+        val bbExtreme = bbExpansionRatio > 2.8
+        val bollingerBlocked = bbSqueezed || bbExtreme
+        val bollingerBias = 0.0
 
         data class WeightedFactor(val name: String, val strength: Double, val weight: Int)
         // Human-readable visual readings are separate from weighted BUY/SELL scores.
@@ -188,14 +202,14 @@ object VisualSignalEngine {
             last3.none { it.bullish } -> "3 candle terakhir bearish"
             else -> "Pola campuran • candle belum searah"
         } + " • keyakinan " + (last3.map { it.confidence }.average() * 100).toInt() + "%"
-        val volatilityDescription = when {
-            volatilityRatio < 0.45 -> "Volatilitas sangat rendah • sinyal ditahan"
-            volatilityRatio > 2.8 -> "Volatilitas ekstrem • sinyal ditahan"
-            volatilityRatio < 0.75 -> "Volatilitas rendah • pergerakan melemah"
-            volatilityRatio > 1.8 -> "Volatilitas tinggi • candle melebar"
-            else -> "Volatilitas sedang • rentang relatif stabil"
-        }
-        val descriptions = listOf(trendDescription, momentumDescription, rsiDescription, macdDescription, candleDescription, srDescription, priceActionDescription, volatilityDescription)
+        val bollingerDescription = when {
+            bbSqueezed -> "BB Squeeze • band menyempit, sinyal ditahan"
+            bbExtreme -> "BB Expansion ekstrem • sinyal ditahan"
+            bbExpansionRatio < 0.75 -> "BB menyempit • momentum pasar melemah"
+            bbExpansionRatio > 1.8 -> "BB melebar • ekspansi volatilitas"
+            else -> "BB normal • $bbPosition"
+        } + " • posisi harga: " + bbPosition
+        val descriptions = listOf(trendDescription, momentumDescription, rsiDescription, macdDescription, candleDescription, srDescription, priceActionDescription, bollingerDescription)
         val weightedFactors = listOf(
             WeightedFactor("Trend", trend, 18),
             WeightedFactor("Momentum", momentum, 13),
@@ -204,7 +218,7 @@ object VisualSignalEngine {
             WeightedFactor("Candlestick", candleBias, 14),
             WeightedFactor("Support / Resistance", srBias, 15),
             WeightedFactor("Price Action", priceActionBias, 17),
-            WeightedFactor("Volatility", volatilityBias, 5)
+            WeightedFactor("Bollinger Bands", bollingerBias, 5)
         )
         val strength = weightedFactors.sumOf { it.strength * it.weight } / 100.0
         val buy = (50.0 + strength * 50.0).roundToInt().coerceIn(0, 100)
@@ -212,9 +226,9 @@ object VisualSignalEngine {
         val sell = 100 - buy
         val difference = abs(buy - sell)
         val neutral = rsiValue in 40.0..60.0 && abs(macdValue) / span < MACD_NEUTRAL_RATIO
-        val direction = if (!neutral && !volatilityBlocked && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
+        val direction = if (!neutral && !bollingerBlocked && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
         val reason = when {
-            volatilityBlocked -> "Filter volatilitas: kondisi pasar terlalu sepi atau ekstrem"
+            bollingerBlocked -> "Filter Bollinger Bands: squeeze terlalu ketat atau ekspansi ekstrem"
             neutral -> "Filter netral: RSI " + rsiValue.toInt() + " di 40–60 dan MACD mendekati nol"
             direction != "WAIT" -> "Skor " + direction + " unggul " + difference + " poin (ambang " + threshold + ")"
             else -> "Selisih BUY-SELL " + difference + " poin, perlu minimal " + threshold
