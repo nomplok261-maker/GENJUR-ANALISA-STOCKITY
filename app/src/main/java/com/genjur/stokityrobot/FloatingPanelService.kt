@@ -26,9 +26,9 @@ class FloatingPanelService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var panel: View
 
-    private val bg = Color.rgb(9, 11, 16)
-    private val cardBg = Color.rgb(23, 27, 36)
-    private val cyan = Color.rgb(0, 214, 154)
+    private val bg = Color.rgb(22, 11, 38)
+    private val cardBg = Color.rgb(44, 27, 66)
+    private val cyan = Color.rgb(179, 136, 255)
     private val buyGreen = Color.rgb(0, 230, 118)
     private val muted = Color.rgb(170, 190, 198)
     private val white = Color.rgb(239, 247, 255)
@@ -77,7 +77,7 @@ class FloatingPanelService : Service() {
     private fun card(title: String, body: View, accent: Int = cyan): LinearLayout {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(cardBg, Color.rgb(55, 65, 75))
+            background = shape(cardBg, Color.rgb(103, 77, 132))
             setPadding(dp(9), dp(7), dp(9), dp(7))
         }
         val heading = text(title.uppercase(), 10f, accent, true)
@@ -97,7 +97,7 @@ class FloatingPanelService : Service() {
     private fun factorCell(name: String): LinearLayout {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(Color.rgb(18, 22, 29))
+            background = shape(Color.rgb(34, 18, 54))
             setPadding(dp(9), dp(8), dp(9), dp(8))
         }
         body.addView(text(name, 11f, white, true))
@@ -111,7 +111,7 @@ class FloatingPanelService : Service() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(bg, Color.rgb(0, 214, 154))
+            background = shape(bg, Color.rgb(179, 136, 255))
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
@@ -138,48 +138,22 @@ class FloatingPanelService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-        // Tighten only the compact text's vertical padding. This balances
-        // the top and bottom whitespace without increasing the mini-panel height.
         val compactMarketView = text("MARKET: --", 9f, cyan, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(2), dp(1), dp(2), dp(1))
         }
-        val compactPayoutView = text("PAYOUT: --", 9f, muted, true).apply {
-            maxLines = 1
-            setPadding(dp(2), dp(1), dp(2), dp(1))
-        }
-        val compactScoreView = text("BUY --  |  SELL --", 9f, white, true).apply {
-            maxLines = 1
-            setPadding(dp(2), dp(1), dp(2), dp(1))
-        }
-        val compactSignalView = text("⏸ WAIT", 11f, amber, true).apply {
-            maxLines = 1
-            // Enlarge the label horizontally only. Vertical scaling caused
-            // the glyphs to be clipped by the compact status row.
-            scaleX = 1.18f
-            scaleY = 1.0f
-            setPadding(dp(2), dp(1), dp(2), dp(1))
-        }
-        val compactCountdownView = text("01:00", 10f, cyan, true).apply {
-            maxLines = 1
-            setPadding(dp(2), dp(1), dp(2), dp(1))
-        }
-        val compactStatusRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(compactSignalView, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(compactCountdownView)
-        }
+        val compactPayoutView = text("PAYOUT: --", 9f, muted, true).apply { maxLines = 1 }
+        val compactSignalView = text("⏸ WAIT", 12f, amber, true).apply { maxLines = 1 }
+        val compactCountdownView = text("01:00", 12f, cyan, true).apply { maxLines = 1 }
         compactInfo.addView(compactMarketView)
         compactInfo.addView(compactPayoutView)
-        compactInfo.addView(compactScoreView)
-        compactInfo.addView(compactStatusRow)
+        compactInfo.addView(compactSignalView)
+        compactInfo.addView(compactCountdownView)
         header.addView(compactInfo, LinearLayout.LayoutParams(0, -2, 1.15f))
         header.addView(readyLabel)
         val minimize = text("  ━  ", 17f, cyan, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(28, 34, 43), Color.rgb(0, 214, 154))
+            background = shape(Color.rgb(55, 32, 78), Color.rgb(179, 136, 255))
             setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener {
                 minimized = !minimized
@@ -212,9 +186,9 @@ class FloatingPanelService : Service() {
         }
         header.addView(minimize)
 
-        val exit = text("  ✕  ", 16f, Color.rgb(255, 69, 79), true).apply {
+        val exit = text("  ✕  ", 16f, Color.rgb(255, 105, 115), true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(62, 22, 30), Color.rgb(190, 65, 82))
+            background = shape(Color.rgb(61, 20, 31), Color.rgb(190, 65, 82))
             setPadding(dp(9), dp(5), dp(9), dp(5))
             contentDescription = "Keluar dari panel"
             setOnClickListener {
@@ -275,7 +249,7 @@ class FloatingPanelService : Service() {
         val score = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(28, 34, 43), Color.rgb(0, 214, 154))
+            background = shape(Color.rgb(55, 32, 78), Color.rgb(179, 136, 255))
             setPadding(dp(12), dp(7), dp(12), dp(7))
             addView(text("--", 23f, cyan, true))
             addView(text("SCORE / 100", 8f, muted, true))
@@ -290,7 +264,7 @@ class FloatingPanelService : Service() {
         val statsPrefs = getSharedPreferences("strategy_win_loss_stats", MODE_PRIVATE)
         fun activeStatsPrefix() = "mode5"
         val winCountView = text("0", 15f, Color.rgb(95, 235, 160), true)
-        val lossCountView = text("0", 15f, Color.rgb(255, 69, 79), true)
+        val lossCountView = text("0", 15f, Color.rgb(255, 105, 115), true)
         val drawCountView = text("0", 15f, amber, true)
         val winRateView = text("--", 15f, cyan, true)
         fun metric(label: String, value: TextView): LinearLayout =
@@ -384,7 +358,7 @@ class FloatingPanelService : Service() {
             addView(statsMetrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             addView(statsActions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
-        content.addView(card("WIN / LOSS", statsBody, Color.rgb(0, 214, 154)),
+        content.addView(card("WIN / LOSS", statsBody, Color.rgb(196, 164, 255)),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         refreshWinLossStats()
 
@@ -403,20 +377,20 @@ class FloatingPanelService : Service() {
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(3) })
         scoreSides.addView(card("SELISIH", differenceBody, amber),
             LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        scoreSides.addView(card("SELL", sellScoreBody, Color.rgb(255, 69, 79)),
+        scoreSides.addView(card("SELL", sellScoreBody, Color.rgb(255, 105, 115)),
             LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(3) })
         content.addView(scoreSides, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         val factors = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         factors.addView(text("FAKTOR PENILAIAN", 10f, cyan, true))
-        val names = listOf("Trend", "Momentum", "RSI", "MACD", "Candlestick", "Support / Resistance", "Price Action", "Bollinger Bands")
+        val names = listOf("Trend", "Momentum", "RSI", "MACD", "Candlestick", "Support / Resistance", "Price Action", "Volatility")
         // Keep visual interpretation and weighted BUY/SELL contribution in separate fields.
         val factorDescriptionViews = linkedMapOf<String, TextView>()
         val factorContributionViews = linkedMapOf<String, TextView>()
         fun makeFactorCell(name: String): LinearLayout {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = shape(Color.rgb(18, 22, 29))
+                background = shape(Color.rgb(34, 18, 54))
                 setPadding(dp(6), dp(5), dp(6), dp(5))
             }
             cell.addView(text(name, 11f, white, true))
@@ -481,19 +455,19 @@ class FloatingPanelService : Service() {
                 val result = item.optString("result", "MENUNGGU")
                 val resultColor = when (result) {
                     "WIN" -> Color.rgb(95, 235, 160)
-                    "LOSS" -> Color.rgb(255, 69, 79)
+                    "LOSS" -> Color.rgb(255, 105, 115)
                     "DRAW" -> amber
                     "TIDAK VALID" -> Color.rgb(255, 190, 65)
                     else -> muted
                 }
                 row.addView(historyCell(item.optString("time", "--:--:--"), 0.9f, white))
                 row.addView(historyCell(item.optString("market", "--"), 1.6f, white))
-                row.addView(historyCell(direction, 0.9f, if (direction == "BUY") cyan else Color.rgb(255, 69, 79), true))
+                row.addView(historyCell(direction, 0.9f, if (direction == "BUY") cyan else Color.rgb(255, 105, 115), true))
                 row.addView(historyCell(result, 0.8f, resultColor, true))
                 historyRows.addView(row)
                 if (index < minOf(records.length(), 5) - 1) {
                     historyRows.addView(View(this).apply {
-                        setBackgroundColor(Color.rgb(55, 65, 75))
+                        setBackgroundColor(Color.rgb(103, 77, 132))
                         layoutParams = LinearLayout.LayoutParams(-1, dp(1))
                     })
                 }
@@ -572,7 +546,7 @@ class FloatingPanelService : Service() {
         historyBody.addView(historyRows)
         val exportCsv = text("EXPORT LOG CSV", 9f, cyan, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(28, 34, 43), Color.rgb(0, 214, 154))
+            background = shape(Color.rgb(55, 32, 78), Color.rgb(179, 136, 255))
             setPadding(dp(6), dp(4), dp(6), dp(4))
             setOnClickListener {
                 val records = org.json.JSONArray(historyPrefs.getString("signal_history", "[]") ?: "[]")
@@ -639,8 +613,6 @@ class FloatingPanelService : Service() {
         var signalScoreVisibleUntilMillis = 0L
         var latestAnalysisScore = "--"
         var activeSignalDirection: String? = null
-        // Locks every published M5 decision (BUY, SELL, or WAIT) until its expiry.
-        var snapshotLockedUntilMillis = 0L
         val signalExpiryHandler = Handler(Looper.getMainLooper())
         var lastSoundIssuedAt = 0L
 
@@ -659,8 +631,7 @@ class FloatingPanelService : Service() {
 
         fun showWaiting() {
             val now = System.currentTimeMillis()
-            if (now < snapshotLockedUntilMillis) return
-            snapshotLockedUntilMillis = 0L
+            if (activeSignalDirection != null && now < expiryAtMillis) return
             activeSignalDirection = null
             entryAtMillis = 0L
             expiryAtMillis = 0L
@@ -669,7 +640,6 @@ class FloatingPanelService : Service() {
             signalSubtitleView.text = "Menunggu sinyal valid"
             compactSignalView.text = "⏸ WAIT"
             compactSignalView.setTextColor(amber)
-            compactScoreView.text = "BUY --  |  SELL --"
             expiryCountdownView.text = "1 MENIT"
             expiryCountdownView.setTextColor(cyan)
         }
@@ -701,66 +671,24 @@ class FloatingPanelService : Service() {
                 val difference = kotlin.math.abs(buyScore - sellScore)
                 val visualReason = intent.getStringExtra(EXTRA_REASON) ?: "Selisih BUY-SELL $difference poin"
                 val visualDirection = intent.getStringExtra(EXTRA_DIRECTION) ?: "WAIT"
-                if (entryAt <= issued || expiryAt <= entryAt) {
-                    showWaiting()
-                    return
-                }
-                if (snapshotLockedUntilMillis > System.currentTimeMillis() && issued < snapshotLockedUntilMillis) return
-
                 if (visualDirection == "WAIT" || difference < MIN_SIGNAL_DIFFERENCE) {
-                    // WAIT is a real decision snapshot too: preserve its scores and every
-                    // factor readout/contribution until the same expiry as an ENTRY signal.
-                    snapshotLockedUntilMillis = expiryAt
-                    entryAtMillis = entryAt
-                    expiryAtMillis = expiryAt
-                    activeSignalDirection = null
+                    if (activeSignalDirection != null && System.currentTimeMillis() < expiryAtMillis) return
                     signalDirectionView.text = "⏸  WAIT"
                     signalDirectionView.setTextColor(amber)
                     compactSignalView.text = "⏸ WAIT"
                     compactSignalView.setTextColor(amber)
                     latestAnalysisScore = maxOf(buyScore, sellScore).toString()
-                    buyScoreValue.text = "$buyScore / 100"
-                    sellScoreValue.text = "$sellScore / 100"
-                    compactScoreView.text = "BUY $buyScore  |  SELL $sellScore"
-                    compactScoreView.setTextColor(if (buyScore >= sellScore) buyGreen else Color.rgb(255, 69, 79))
-                    differenceValue.text = "$difference poin"
-                    differenceStatus.text = "SKOR DIKUNCI • WAIT"
-                    differenceStatus.setTextColor(amber)
-                    val waitDescriptions = intent.getStringArrayListExtra(EXTRA_VISUAL_FACTORS)
-                    waitDescriptions?.let { values ->
-                        names.forEachIndexed { index, name ->
-                            factorDescriptionViews[name]?.text = values.getOrNull(index) ?: "Menunggu data visual"
-                        }
-                    }
-                    val waitContributions = intent.getStringArrayListExtra(EXTRA_VISUAL_CONTRIBUTIONS)
-                    waitContributions?.let { values ->
-                        names.forEachIndexed { index, name ->
-                            factorContributionViews[name]?.text = values.getOrNull(index) ?: "Menunggu skor"
-                        }
-                    }
                     refreshSignalScoreVisibility()
-                    signalSubtitleView.text = "WAIT • $visualReason • Terkunci sampai expiry"
-                    val waitMarket = marketValueView.text.toString().takeIf {
-                        it.isNotBlank() && it != "Belum terbaca" && it != "Market tidak terbaca"
-                    } ?: "Market tidak terbaca"
-                    saveSignalHistory(issued, waitMarket, "WAIT", buyScore, sellScore,
-                        waitContributions?.toList().orEmpty())
-                    signalExpiryHandler.removeCallbacksAndMessages(null)
-                    val expectedExpiry = expiryAtMillis
-                    signalExpiryHandler.postDelayed({
-                        if (snapshotLockedUntilMillis == expectedExpiry && System.currentTimeMillis() >= expectedExpiry) {
-                            snapshotLockedUntilMillis = 0L
-                            showWaiting()
-                            differenceStatus.text = "ANALISIS TERBARU • Expiry WAIT tercapai"
-                            differenceStatus.setTextColor(amber)
-                            signalSubtitleView.text = "WAIT • Analisis dibuka kembali"
-                            if (minimized) scoreValueView.text = "--"
-                        }
-                    }, (expiryAtMillis - System.currentTimeMillis()).coerceAtLeast(0L))
+                    signalSubtitleView.text = "WAIT • $visualReason"
+                    showWaiting()
                     return
                 }
 
-                val calculatedDirection = visualDirection;
+                val calculatedDirection = visualDirection
+                if (entryAt <= issued || expiryAt <= entryAt) {
+                    showWaiting()
+                    return
+                }
                 // Play once only after a BUY/SELL signal passes every validity check.
                 if (issued > lastSoundIssuedAt) {
                     lastSoundIssuedAt = issued
@@ -785,21 +713,18 @@ class FloatingPanelService : Service() {
                 signalSubtitleView.text = "$calculatedDirection • $buyScore/$sellScore • $visualReason"
                 entryAtMillis = entryAt
                 expiryAtMillis = expiryAt
-                snapshotLockedUntilMillis = expiryAt
                 activeSignalDirection = calculatedDirection
                 // Lock the three comparison cards to the exact scores that issued this signal.
                 // Live OCR and scoring continue; only these displayed values wait for expiry.
                 buyScoreValue.text = "$buyScore / 100"
                 sellScoreValue.text = "$sellScore / 100"
-                compactScoreView.text = "BUY $buyScore  |  SELL $sellScore"
-                compactScoreView.setTextColor(if (buyScore >= sellScore) buyGreen else Color.rgb(255, 69, 79))
                 differenceValue.text = "$difference poin"
                 differenceStatus.text = "SKOR SAAT SINYAL • $calculatedDirection"
-                differenceStatus.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 69, 79))
+                differenceStatus.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
                 signalDirectionView.text = if (calculatedDirection == "BUY") "↑  BUY" else "↓  SELL"
                 compactSignalView.text = if (calculatedDirection == "BUY") "↑ BUY" else "↓ SELL"
-                compactSignalView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 69, 79))
-                signalDirectionView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 69, 79))
+                compactSignalView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
+                signalDirectionView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
                 latestAnalysisScore = scoreNumber.toString()
                 refreshSignalScoreVisibility()
                 val historyMarket = marketValueView.text.toString().takeIf {
@@ -810,7 +735,6 @@ class FloatingPanelService : Service() {
                 val expectedExpiry = expiryAtMillis
                 signalExpiryHandler.postDelayed({
                     if (expiryAtMillis == expectedExpiry && System.currentTimeMillis() >= expectedExpiry) {
-                        snapshotLockedUntilMillis = 0L
                         showWaiting()
                         differenceStatus.text = "ANALISIS TERBARU • Waktu expiry tercapai"
                         differenceStatus.setTextColor(amber)
@@ -844,15 +768,13 @@ class FloatingPanelService : Service() {
                     status.contains("Layar bukan Stockity", ignoreCase = true) ||
                     status.contains("Aplikasi Stockity tidak aktif", ignoreCase = true) ||
                     status.contains("Izin akses penggunaan aplikasi belum diberikan", ignoreCase = true)
-                if (screenIsNotStockity && (snapshotLockedUntilMillis == 0L || System.currentTimeMillis() >= snapshotLockedUntilMillis)) {
+                if (screenIsNotStockity && (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
                     currentScreenMarket = null
                     currentScreenPayout = null
                     showWaiting()
                     if (minimized) {
                         buyScoreValue.text = "-- / 100"
                         sellScoreValue.text = "-- / 100"
-                        compactScoreView.text = "BUY --  |  SELL --"
-                        compactScoreView.setTextColor(muted)
                         differenceValue.text = "-- poin"
                         differenceStatus.text = "WAIT • Menunggu chart Stockity"
                         differenceStatus.setTextColor(amber)
@@ -878,7 +800,7 @@ class FloatingPanelService : Service() {
                 }
                 // A newly recognized market replaces the previous identity immediately.
                 if (detectedMarket != null && detectedMarket != currentScreenMarket &&
-                    (snapshotLockedUntilMillis == 0L || System.currentTimeMillis() >= snapshotLockedUntilMillis)) {
+                    (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
                     currentScreenMarket = detectedMarket
                     currentScreenPayout = null
                     showWaiting()
@@ -901,7 +823,8 @@ class FloatingPanelService : Service() {
                 val visualFactors = intent.getStringArrayListExtra(ScreenReaderService.EXTRA_VISUAL_FACTORS)
                 // Full-screen mode freezes only the score/factor presentation.
                 // OCR, market detection, candle analysis and signal processing keep running.
-                val signalSnapshotActive = snapshotLockedUntilMillis > System.currentTimeMillis()
+                val signalSnapshotActive = activeSignalDirection != null &&
+                    System.currentTimeMillis() < expiryAtMillis
                 if (!screenIsNotStockity && minimized && !signalSnapshotActive) {
                     val liveBuy = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_BUY_SCORE, -1)
                     val liveSell = intent.getIntExtra(ScreenReaderService.EXTRA_LIVE_SELL_SCORE, -1)
@@ -911,13 +834,11 @@ class FloatingPanelService : Service() {
                     if (liveBuy in 0..100 && liveSell in 0..100) {
                         buyScoreValue.text = "$liveBuy / 100"
                         sellScoreValue.text = "$liveSell / 100"
-                        compactScoreView.text = "BUY $liveBuy  |  SELL $liveSell"
-                        compactScoreView.setTextColor(if (liveBuy >= liveSell) buyGreen else Color.rgb(255, 69, 79))
                         differenceValue.text = "${kotlin.math.abs(liveBuy - liveSell)} poin"
                         differenceStatus.text = "ANALISIS TERBARU • $liveDirection • $liveReason"
                         differenceStatus.setTextColor(when (liveDirection) {
                             "BUY" -> buyGreen
-                            "SELL" -> Color.rgb(255, 69, 79)
+                            "SELL" -> Color.rgb(255, 82, 104)
                             else -> amber
                         })
                         if (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis) {
