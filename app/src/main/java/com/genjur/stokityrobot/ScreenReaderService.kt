@@ -358,11 +358,12 @@ class ScreenReaderService : Service() {
                             .putExtra(FloatingPanelService.EXTRA_DIRECTION, publishDecision?.direction ?: "WAIT")
                             .putStringArrayListExtra(FloatingPanelService.EXTRA_VISUAL_CONTRIBUTIONS, ArrayList(publishDecision?.factors.orEmpty()))
                             .putStringArrayListExtra(FloatingPanelService.EXTRA_VISUAL_FACTORS, ArrayList(factorReadouts)))
-                        if (publishDecision?.direction == "BUY" || publishDecision?.direction == "SELL") {
+                        val issuedDirection = publishDecision?.direction
+                        if (issuedDirection == "BUY" || issuedDirection == "SELL") {
                             pendingOutcomeIssuedAt = issuedAt
                             pendingOutcomeEntryAt = entryAt
                             pendingOutcomeExpiryAt = expiryAt
-                            pendingOutcomeDirection = publishDecision.direction
+                            pendingOutcomeDirection = issuedDirection
                         }
                     }
                     val priceAxisStatus = when {
