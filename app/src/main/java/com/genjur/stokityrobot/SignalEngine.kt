@@ -67,7 +67,7 @@ object SignalEngine {
             "Candlestick" to candleStrength(bars.takeLast(3)),
             "Support / Resistance" to supportResistanceStrength(bars, last.close, averageTrueRange),
             "Price Action" to priceActionStrength(bars),
-            "Volatility" to volatilityStrength(bars, averageTrueRange)
+            "Bollinger Bands" to bollingerStrength(bars)
         )
         val factors = raw.mapIndexed { index, item ->
             Factor(item.first, weights[index], score(item.second), score(-item.second))
@@ -164,17 +164,17 @@ object SignalEngine {
         return ((bullish - bearish) / 14.0).coerceIn(-1.0, 1.0)
     }
 
-    private fun volatilityStrength(bars: List<Candle>, currentAtr: Double): Double {
-        val baseline = bars.takeLast(30).map { it.high - it.low }.average().coerceAtLeast(0.0000001)
-        val ratio = currentAtr / baseline
-        val quality = when {
-            ratio < 0.45 || ratio > 2.8 -> 0.0
-            ratio in 0.75..1.8 -> 1.0
-            else -> 0.5
-        }
-        val last = bars.last()
-        val range = (last.high - last.low).coerceAtLeast(0.0000001)
-        return (((last.close - last.open) / range).coerceIn(-1.0, 1.0) * quality)
+    private fun bollingerStrength(bars: List<Candle>): Double {
+        val closes = bars.takeLast(20).map { it.close }
+        if (closes.size < 20) return 0.0
+        val middle = closes.average()
+        val variance = closes.map { (it - middle) * (it - middle) }.average()
+        val deviation = kotlin.math.sqrt(variance)
+        val upper = middle + 2.0 * deviation
+        val lower = middle - 2.0 * deviation
+        if (upper <= lower) return 0.0
+        val percentB = (closes.last() - lower) / (upper - lower)
+        return ((percentB - 0.5) * 2.0).coerceIn(-1.0, 1.0)
     }
 }
 
@@ -266,12 +266,22 @@ object VisualFactorEngine {
         val heights = recent.map { (it.bottomY - it.topY).coerceAtLeast(1).toDouble() }
         val baseline = heights.dropLast(5).takeLast(10).average().takeIf { it.isFinite() && it > 0.0 } ?: heights.average()
         val latestRange = heights.takeLast(5).average()
-        val volatility = when {
-            latestRange > baseline * 1.5 -> "Rentang visual melebar"
-            latestRange < baseline * 0.65 -> "Rentang visual menyempit"
-            else -> "Rentang visual relatif stabil"
+        val bbWindow = closes.takeLast(20)
+        val bbMiddle = bbWindow.average()
+        val bbDeviation = kotlin.math.sqrt(bbWindow.map { (it - bbMiddle) * (it - bbMiddle) }.average())
+        val bbUpper = bbMiddle + 2.0 * bbDeviation
+        val bbLower = bbMiddle - 2.0 * bbDeviation
+        val bbPercentB = if (bbUpper > bbLower) {
+            (bbWindow.last() - bbLower) / (bbUpper - bbLower)
+        } else 0.5
+        val bollinger = "Bollinger Bands • %B " + format(bbPercentB) + " • " + when {
+            bbPercentB > 1.0 -> "di atas upper band"
+            bbPercentB < 0.0 -> "di bawah lower band"
+            bbPercentB > 0.55 -> "di atas middle band"
+            bbPercentB < 0.45 -> "di bawah middle band"
+            else -> "dekat middle band"
         }
-        return listOf(trend, momentum, rsiText, macdText, candle, sr, priceAction, volatility)
+        return listOf(trend, momentum, rsiText, macdText, candle, sr, priceAction, bollinger)
     }
 
     private fun calculateRsi(values: List<Double>, period: Int): Double? {

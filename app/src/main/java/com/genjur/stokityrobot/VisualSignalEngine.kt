@@ -232,7 +232,7 @@ object VisualSignalEngine {
             WeightedFactor("Candlestick", candleBias, 14),
             WeightedFactor("Support / Resistance", srBias, 15),
             WeightedFactor("Price Action", priceActionBias, 17),
-            WeightedFactor("Bollinger %B", bollingerBias, 5)
+            WeightedFactor("Bollinger Bands", bollingerBias, 5)
         )
         val strength = weightedFactors.sumOf { it.strength * it.weight } / 100.0
         val buy = (50.0 + strength * 50.0).roundToInt().coerceIn(0, 100)
