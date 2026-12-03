@@ -776,7 +776,7 @@ class FloatingPanelService : Service() {
                     status.contains("Layar bukan Stockity", ignoreCase = true) ||
                     status.contains("Aplikasi Stockity tidak aktif", ignoreCase = true) ||
                     status.contains("Izin akses penggunaan aplikasi belum diberikan", ignoreCase = true)
-                if (screenIsNotStockity && (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
+                if (screenIsNotStockity && System.currentTimeMillis() >= signalScoreVisibleUntilMillis) {
                     currentScreenMarket = null
                     currentScreenPayout = null
                     showWaiting()
@@ -808,7 +808,7 @@ class FloatingPanelService : Service() {
                 }
                 // A newly recognized market replaces the previous identity immediately.
                 if (detectedMarket != null && detectedMarket != currentScreenMarket &&
-                    (activeSignalDirection == null || System.currentTimeMillis() >= expiryAtMillis)) {
+                    System.currentTimeMillis() >= signalScoreVisibleUntilMillis) {
                     currentScreenMarket = detectedMarket
                     currentScreenPayout = null
                     showWaiting()
