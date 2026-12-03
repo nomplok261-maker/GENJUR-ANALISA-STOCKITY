@@ -38,13 +38,12 @@ object VisualSignalEngine {
         val macdBias=(macdValue/span*18.0).coerceIn(-1.0,1.0)
         val last3=bars.takeLast(3)
         val candleBias=last3.map{if(it.bullish)1.0 else -1.0}.average()*last3.map{it.confidence}.average()
-        // Detect confirmed swing levels from completed visual candles.
-        // Android Y grows downward: support pivots are local bottomY maxima;
-        // resistance pivots are local topY minima.
+        // Confirmed swing zones: count repeated pivot touches, then evaluate
+        // approach, rejection, and breakout separately. Screen Y is inverted.
         val srBars = bars.takeLast(40)
         val averageRange = srBars.map { (it.bottomY - it.topY).coerceAtLeast(1).toDouble() }
             .average().coerceAtLeast(1.0)
-        val levelTolerance = (averageRange * 0.45).coerceAtLeast(3.0)
+        val levelTolerance = (averageRange * 0.55).coerceAtLeast(3.0)
         val supportPivots = mutableListOf<Double>()
         val resistancePivots = mutableListOf<Double>()
         for (i in 2 until srBars.size - 2) {
@@ -58,38 +57,88 @@ object VisualSignalEngine {
                 resistancePivots.add(pivot.topY.toDouble())
             }
         }
-        fun strongestLevel(levels: List<Double>): Pair<Double, Int>? {
+        fun strongestLevel(levels: List<Double>, currentY: Double): Pair<Double, Int>? {
             if (levels.isEmpty()) return null
-            val clusters = levels.map { level ->
-                level to levels.count { abs(it - level) <= levelTolerance }
-            }
-            return clusters.maxByOrNull { it.second }
+            return levels.map { level ->
+                val touches = levels.count { abs(it - level) <= levelTolerance }
+                Triple(level, touches, abs(level - currentY))
+            }.maxWithOrNull(compareBy<Triple<Double, Int, Double>> { it.second }.thenBy { -it.third })
+                ?.let { it.first to it.second }
         }
-        val supportCluster = strongestLevel(supportPivots)
-        val resistanceCluster = strongestLevel(resistancePivots)
         val lastBar = bars.last()
         val previousBar = bars[bars.lastIndex - 1]
+        val supportZone = strongestLevel(supportPivots, lastBar.closeY.toDouble())
+        val resistanceZone = strongestLevel(resistancePivots, lastBar.closeY.toDouble())
+        val supportDistance = supportZone?.let { it.first - lastBar.closeY }
+        val resistanceDistance = resistanceZone?.let { lastBar.closeY - it.first }
+        val nearSupport = supportZone != null && supportZone.second >= 2 &&
+            supportDistance != null && supportDistance >= -levelTolerance &&
+            supportDistance <= averageRange * 1.8
+        val nearResistance = resistanceZone != null && resistanceZone.second >= 2 &&
+            resistanceDistance != null && resistanceDistance >= -levelTolerance &&
+            resistanceDistance <= averageRange * 1.8
+
         val bodySize = (lastBar.bodyBottomY - lastBar.bodyTopY).coerceAtLeast(1).toDouble()
+        val candleRange = (lastBar.bottomY - lastBar.topY).coerceAtLeast(1).toDouble()
         val lowerWick = (lastBar.bottomY - lastBar.bodyBottomY).coerceAtLeast(0).toDouble()
         val upperWick = (lastBar.bodyTopY - lastBar.topY).coerceAtLeast(0).toDouble()
-        // A close near/beyond a level is allowed within tolerance; repeated
-        // swing touches establish the level, while wick rejection confirms it.
-        val supportDistance = supportCluster?.let { it.first - lastBar.closeY }
-        val resistanceDistance = resistanceCluster?.let { lastBar.closeY - it.first }
-        val nearSupport = supportCluster != null && supportCluster.second >= 2 &&
-            supportDistance != null && supportDistance >= -levelTolerance &&
-            supportDistance <= averageRange * 1.2
-        val nearResistance = resistanceCluster != null && resistanceCluster.second >= 2 &&
-            resistanceDistance != null && resistanceDistance >= -levelTolerance &&
-            resistanceDistance <= averageRange * 1.2
-        val bullishRejection = lastBar.bullish && lowerWick >= bodySize * 0.6 &&
-            lastBar.closeY < lastBar.openY && lastBar.closeY < previousBar.closeY
-        val bearishRejection = !lastBar.bullish && upperWick >= bodySize * 0.6 &&
-            lastBar.closeY > lastBar.openY && lastBar.closeY > previousBar.closeY
-        val srBias = when {
-            nearSupport && bullishRejection -> 0.8
-            nearResistance && bearishRejection -> -0.8
-            else -> 0.0
+        val bullishRejection = lastBar.bullish &&
+            lowerWick >= bodySize * 0.35 &&
+            (lastBar.closeY - lastBar.topY).toDouble() <= candleRange * 0.40 &&
+            lastBar.closeY < previousBar.closeY
+        val bearishRejection = !lastBar.bullish &&
+            upperWick >= bodySize * 0.35 &&
+            (lastBar.bottomY - lastBar.closeY).toDouble() <= candleRange * 0.40 &&
+            lastBar.closeY > previousBar.closeY
+
+        // A close beyond a zone is a breakout, not a rejection. Require the
+        // previous completed candle to have been on/inside the old side.
+        val supportBreakdown = supportZone != null &&
+            lastBar.closeY > supportZone.first + levelTolerance &&
+            previousBar.closeY <= supportZone.first + levelTolerance
+        val resistanceBreakout = resistanceZone != null &&
+            lastBar.closeY < resistanceZone.first - levelTolerance &&
+            previousBar.closeY >= resistanceZone.first - levelTolerance
+
+        val srBias: Double
+        val srDescription: String
+        when {
+            nearSupport && bullishRejection && !nearResistance -> {
+                srBias = 0.90
+                srDescription = "Support teruji • rejection bullish"
+            }
+            nearResistance && bearishRejection && !nearSupport -> {
+                srBias = -0.90
+                srDescription = "Resistance teruji • rejection bearish"
+            }
+            resistanceBreakout -> {
+                srBias = 0.80
+                srDescription = "Resistance ditembus • breakout bullish"
+            }
+            supportBreakdown -> {
+                srBias = -0.80
+                srDescription = "Support ditembus • breakout bearish"
+            }
+            nearSupport && !nearResistance -> {
+                srBias = 0.25
+                srDescription = "Harga mendekati support • tunggu konfirmasi"
+            }
+            nearResistance && !nearSupport -> {
+                srBias = -0.25
+                srDescription = "Harga mendekati resistance • tunggu konfirmasi"
+            }
+            nearSupport && nearResistance -> {
+                srBias = 0.0
+                srDescription = "Zona S/R bertumpuk • sinyal ambigu"
+            }
+            supportZone == null && resistanceZone == null -> {
+                srBias = 0.0
+                srDescription = "Swing S/R belum terbentuk • netral"
+            }
+            else -> {
+                srBias = 0.0
+                srDescription = "Harga belum dekat zona S/R • netral"
+            }
         }
         // Price Action uses confirmed swing structure, not candle-to-candle
         // comparisons. Two bars on the right confirm each pivot and reduce noise.
@@ -157,13 +206,13 @@ object VisualSignalEngine {
         }
         val descriptions = listOf(trendDescription, momentumDescription, rsiDescription, macdDescription, candleDescription, srDescription, priceActionDescription, volatilityDescription)
         val weightedFactors = listOf(
-            WeightedFactor("Trend", trend, 20),
-            WeightedFactor("Momentum", momentum, 15),
-            WeightedFactor("RSI", rsiBias, 10),
-            WeightedFactor("MACD", macdBias, 10),
-            WeightedFactor("Candlestick", candleBias, 15),
-            WeightedFactor("Support / Resistance", srBias, 10),
-            WeightedFactor("Price Action", priceActionBias, 15),
+            WeightedFactor("Trend", trend, 18),
+            WeightedFactor("Momentum", momentum, 13),
+            WeightedFactor("RSI", rsiBias, 9),
+            WeightedFactor("MACD", macdBias, 9),
+            WeightedFactor("Candlestick", candleBias, 14),
+            WeightedFactor("Support / Resistance", srBias, 15),
+            WeightedFactor("Price Action", priceActionBias, 17),
             WeightedFactor("Volatility", volatilityBias, 5)
         )
         val strength = weightedFactors.sumOf { it.strength * it.weight } / 100.0
