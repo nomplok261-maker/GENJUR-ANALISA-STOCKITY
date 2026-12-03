@@ -650,37 +650,74 @@ class FloatingPanelService : Service() {
                 val issued = intent.getLongExtra(EXTRA_ISSUED_AT, System.currentTimeMillis())
                 val entryAt = intent.getLongExtra(EXTRA_ENTRY_AT, 0L)
                 val expiryAt = intent.getLongExtra(EXTRA_EXPIRY_AT, 0L)
-                if (expiryAt > issued) signalScoreVisibleUntilMillis = expiryAt
-                if (buyScore in 0..100 && sellScore in 0..100) {
-                    latestAnalysisScore = maxOf(buyScore, sellScore).toString()
-                }
-                refreshSignalScoreVisibility()
-
                 val visualReason = intent.getStringExtra(EXTRA_REASON)
                     ?: "Skor analisis belum tersedia"
-                if (buyScore !in 0..100 || sellScore !in 0..100) {
+                // A scheduled snapshot is one indivisible analysis: scores, direction,
+                // factor descriptions and weighted contributions must all come from
+                // this same captured screen frame and remain frozen until M1 expiry.
+                if (buyScore !in 0..100 || sellScore !in 0..100 ||
+                    entryAt <= issued || expiryAt <= entryAt) {
                     showWaiting(visualReason)
                     compactSignalView.text = "⏸ WAIT"
                     compactSignalView.setTextColor(amber)
                     return
                 }
+                if (signalScoreVisibleUntilMillis > issued &&
+                    System.currentTimeMillis() < signalScoreVisibleUntilMillis) return
+
                 val difference = kotlin.math.abs(buyScore - sellScore)
                 val visualDirection = intent.getStringExtra(EXTRA_DIRECTION) ?: "WAIT"
-                if (visualDirection == "WAIT" || difference < MIN_SIGNAL_DIFFERENCE) {
-                    if (activeSignalDirection != null && System.currentTimeMillis() < expiryAtMillis) return
+                val isDirectionalSignal = visualDirection in listOf("BUY", "SELL") &&
+                    difference >= MIN_SIGNAL_DIFFERENCE
+                val calculatedDirection = if (isDirectionalSignal) visualDirection else "WAIT"
+
+                signalScoreVisibleUntilMillis = expiryAt
+                latestAnalysisScore = maxOf(buyScore, sellScore).toString()
+                entryAtMillis = entryAt
+                expiryAtMillis = expiryAt
+
+                // Freeze every displayed score and all eight factor readouts together.
+                val signalFactorDescriptions = intent.getStringArrayListExtra(EXTRA_VISUAL_FACTORS)
+                names.forEachIndexed { index, name ->
+                    factorDescriptionViews[name]?.text =
+                        signalFactorDescriptions?.getOrNull(index) ?: "Data faktor tidak tersedia"
+                }
+                val signalFactorContributions = intent.getStringArrayListExtra(EXTRA_VISUAL_CONTRIBUTIONS)
+                names.forEachIndexed { index, name ->
+                    factorContributionViews[name]?.text =
+                        signalFactorContributions?.getOrNull(index) ?: "Kontribusi tidak tersedia"
+                }
+                buyScoreValue.text = "$buyScore / 100"
+                sellScoreValue.text = "$sellScore / 100"
+                differenceValue.text = "$difference poin"
+                differenceStatus.text = "SNAPSHOT SINYAL • $calculatedDirection"
+                differenceStatus.setTextColor(
+                    when (calculatedDirection) {
+                        "BUY" -> buyGreen
+                        "SELL" -> Color.rgb(255, 82, 104)
+                        else -> amber
+                    }
+                )
+                signalSubtitleView.text = "$calculatedDirection • BUY $buyScore / SELL $sellScore • $visualReason"
+                refreshSignalScoreVisibility()
+
+                if (!isDirectionalSignal) {
+                    activeSignalDirection = null
                     signalDirectionView.text = "⏸  WAIT"
                     signalDirectionView.setTextColor(amber)
                     compactSignalView.text = "⏸ WAIT"
                     compactSignalView.setTextColor(amber)
-                    latestAnalysisScore = maxOf(buyScore, sellScore).toString()
-                    refreshSignalScoreVisibility()
-                    showWaiting(visualReason)
-                    return
-                }
-
-                val calculatedDirection = visualDirection
-                if (entryAt <= issued || expiryAt <= entryAt) {
-                    showWaiting()
+                    signalExpiryHandler.removeCallbacksAndMessages(null)
+                    val waitSnapshotExpiry = expiryAtMillis
+                    signalExpiryHandler.postDelayed({
+                        if (signalScoreVisibleUntilMillis == waitSnapshotExpiry &&
+                            System.currentTimeMillis() >= waitSnapshotExpiry) {
+                            refreshSignalScoreVisibility()
+                            signalSubtitleView.text = "WAIT • Snapshot berakhir, menunggu analisis berikutnya"
+                            differenceStatus.text = "ANALISIS TERBARU • Menunggu snapshot berikutnya"
+                            differenceStatus.setTextColor(amber)
+                        }
+                    }, (expiryAtMillis - System.currentTimeMillis()).coerceAtLeast(0L))
                     return
                 }
                 // Play once only after a BUY/SELL signal passes every validity check.
@@ -689,38 +726,13 @@ class FloatingPanelService : Service() {
                     SignalSound.play(this@FloatingPanelService, calculatedDirection)
                 }
                 val scoreNumber = maxOf(buyScore, sellScore)
-                // Apply the factor descriptions and weighted contributions from the exact
-                // frame that emitted this signal, then hold them until the expiry timestamp.
-                val signalFactorDescriptions = intent.getStringArrayListExtra(EXTRA_VISUAL_FACTORS)
-                signalFactorDescriptions?.let { values ->
-                    names.forEachIndexed { index, name ->
-                        factorDescriptionViews[name]?.text = values.getOrNull(index) ?: "Menunggu data visual"
-                    }
-                }
-                val signalFactorContributions = intent.getStringArrayListExtra(EXTRA_VISUAL_CONTRIBUTIONS)
-                signalFactorContributions?.let { values ->
-                    names.forEachIndexed { index, name ->
-                        factorContributionViews[name]?.text = values.getOrNull(index) ?: "Menunggu skor"
-                    }
-                }
-                // Freeze this signal snapshot until expiry; live analysis is displayed separately.
-                signalSubtitleView.text = "$calculatedDirection • $buyScore/$sellScore • $visualReason"
-                entryAtMillis = entryAt
-                expiryAtMillis = expiryAt
+                // Mark this directional snapshot active only after all snapshot fields
+                // have been written from the same frame.
                 activeSignalDirection = calculatedDirection
-                // Lock the three comparison cards to the exact scores that issued this signal.
-                // Live OCR and scoring continue; only these displayed values wait for expiry.
-                buyScoreValue.text = "$buyScore / 100"
-                sellScoreValue.text = "$sellScore / 100"
-                differenceValue.text = "$difference poin"
-                differenceStatus.text = "SKOR SAAT SINYAL • $calculatedDirection"
-                differenceStatus.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
                 signalDirectionView.text = if (calculatedDirection == "BUY") "↑  BUY" else "↓  SELL"
                 compactSignalView.text = if (calculatedDirection == "BUY") "↑ BUY" else "↓ SELL"
                 compactSignalView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
                 signalDirectionView.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 82, 104))
-                latestAnalysisScore = scoreNumber.toString()
-                refreshSignalScoreVisibility()
                 val historyMarket = marketValueView.text.toString().takeIf {
                     it.isNotBlank() && it != "Belum terbaca" && it != "Market tidak terbaca"
                 } ?: "Market tidak terbaca"
