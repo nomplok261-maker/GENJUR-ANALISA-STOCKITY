@@ -329,31 +329,36 @@ class ScreenReaderService : Service() {
                     // Publish once during the final 60-second minute of each M5 candle.
                     // The next M5 boundary is the entry time; expiry follows one minute later.
                     val minuteInM5 = ((nowForOutcome / 60_000L) % 5L).toInt()
-                    if (market != null && visualDecision != null &&
+                    if (market != null &&
                         minuteInM5 == 4 && lastVisualBroadcastMinute != (nowForOutcome / 60_000L)) {
                         lastVisualBroadcastMinute = nowForOutcome / 60_000L
                         val issuedAt = nowForOutcome
                         val entryAt = ((nowForOutcome / 300_000L) + 1L) * 300_000L
                         val expiryAt = entryAt + 60_000L
                         var publishDecision = visualDecision
-                        if (publishDecision.direction != "WAIT") {
+                        if (publishDecision != null && publishDecision.direction != "WAIT") {
                             if (lastDirectionalSignalAt > 0L && issuedAt - lastDirectionalSignalAt < 120_000L) {
                                 publishDecision = publishDecision.copy(direction = "WAIT", reason = "Cooldown setelah sinyal sebelumnya")
                             } else {
                                 lastDirectionalSignalAt = issuedAt
                             }
                         }
+                        val waitReason = if (stableVisual) {
+                            "Analisis belum menghasilkan skor valid"
+                        } else {
+                            "Data candle kurang: $visualBars dari minimal ${VisualSignalEngine.MIN_BARS} candle"
+                        }
                         sendBroadcast(Intent(FloatingPanelService.ACTION_NEW_SIGNAL).setPackage(packageName)
-                            .putExtra(FloatingPanelService.EXTRA_BUY_SCORE, publishDecision.buy)
-                            .putExtra(FloatingPanelService.EXTRA_SELL_SCORE, publishDecision.sell)
+                            .putExtra(FloatingPanelService.EXTRA_BUY_SCORE, publishDecision?.buy ?: -1)
+                            .putExtra(FloatingPanelService.EXTRA_SELL_SCORE, publishDecision?.sell ?: -1)
                             .putExtra(FloatingPanelService.EXTRA_ISSUED_AT, issuedAt)
                             .putExtra(FloatingPanelService.EXTRA_ENTRY_AT, entryAt)
                             .putExtra(FloatingPanelService.EXTRA_EXPIRY_AT, expiryAt)
-                            .putExtra(FloatingPanelService.EXTRA_REASON, publishDecision.reason)
-                            .putExtra(FloatingPanelService.EXTRA_DIRECTION, publishDecision.direction)
-                            .putStringArrayListExtra(FloatingPanelService.EXTRA_VISUAL_CONTRIBUTIONS, ArrayList(publishDecision.factors))
+                            .putExtra(FloatingPanelService.EXTRA_REASON, publishDecision?.reason ?: waitReason)
+                            .putExtra(FloatingPanelService.EXTRA_DIRECTION, publishDecision?.direction ?: "WAIT")
+                            .putStringArrayListExtra(FloatingPanelService.EXTRA_VISUAL_CONTRIBUTIONS, ArrayList(publishDecision?.factors.orEmpty()))
                             .putStringArrayListExtra(FloatingPanelService.EXTRA_VISUAL_FACTORS, ArrayList(factorReadouts)))
-                        if (publishDecision.direction == "BUY" || publishDecision.direction == "SELL") {
+                        if (publishDecision?.direction == "BUY" || publishDecision?.direction == "SELL") {
                             pendingOutcomeIssuedAt = issuedAt
                             pendingOutcomeEntryAt = entryAt
                             pendingOutcomeExpiryAt = expiryAt
