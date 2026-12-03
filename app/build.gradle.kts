@@ -8,8 +8,8 @@ android {
         applicationId = "com.genjur.analisa.stockity"
         minSdk = 23
         targetSdk = 35
-        versionCode = providers.gradleProperty("appVersionCode").orElse("1000010").get().toInt()
-        versionName = providers.gradleProperty("appVersionName").orElse("1.0.10").get()
+        versionCode = providers.gradleProperty("appVersionCode").orElse("1000011").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("1.0.11").get()
     }
     signingConfigs {
         create("genjurRelease") {
