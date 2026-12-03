@@ -162,16 +162,24 @@ object VisualSignalEngine {
         val bbDeviation = kotlin.math.sqrt(bbLastWindow.map { (it - bbMiddle) * (it - bbMiddle) }.average())
         val bbUpper = bbMiddle + 2.0 * bbDeviation
         val bbLower = bbMiddle - 2.0 * bbDeviation
+        val bbPositionValue = if (bbUpper > bbLower) {
+            ((closes.last() - bbLower) / (bbUpper - bbLower)).coerceIn(-0.5, 1.5)
+        } else 0.5
         val bbPosition = when {
-            closes.last() > bbUpper -> "di atas upper band"
-            closes.last() < bbLower -> "di bawah lower band"
-            closes.last() >= bbMiddle -> "di atas middle band"
-            else -> "di bawah middle band"
+            bbPositionValue > 1.0 -> "di atas upper band"
+            bbPositionValue < 0.0 -> "di bawah lower band"
+            bbPositionValue > 0.55 -> "di atas middle band"
+            bbPositionValue < 0.45 -> "di bawah middle band"
+            else -> "dekat middle band"
         }
         val bbSqueezed = bbExpansionRatio < 0.45
         val bbExtreme = bbExpansionRatio > 2.8
-        val bollingerBlocked = bbSqueezed || bbExtreme
-        val bollingerBias = 0.0
+        // %B is an independent directional factor: 0 at lower band,
+        // 0.5 at middle band, and 1 at upper band. Clamp to [-1, +1].
+        val bollingerPercentB = if (bbUpper > bbLower) {
+            (closes.last() - bbLower) / (bbUpper - bbLower)
+        } else 0.5
+        val bollingerBias = ((bollingerPercentB - 0.5) * 2.0).coerceIn(-1.0, 1.0)
 
         data class WeightedFactor(val name: String, val strength: Double, val weight: Int)
         // Human-readable visual readings are separate from weighted BUY/SELL scores.
@@ -202,13 +210,19 @@ object VisualSignalEngine {
             last3.none { it.bullish } -> "3 candle terakhir bearish"
             else -> "Pola campuran • candle belum searah"
         } + " • keyakinan " + (last3.map { it.confidence }.average() * 100).toInt() + "%"
-        val bollingerDescription = when {
-            bbSqueezed -> "BB Squeeze • band menyempit, sinyal ditahan"
-            bbExtreme -> "BB Expansion ekstrem • sinyal ditahan"
-            bbExpansionRatio < 0.75 -> "BB menyempit • momentum pasar melemah"
-            bbExpansionRatio > 1.8 -> "BB melebar • ekspansi volatilitas"
-            else -> "BB normal • $bbPosition"
-        } + " • posisi harga: " + bbPosition
+        val bollingerDescription = "BB %B " +
+            String.format(java.util.Locale.US, "%.2f", bollingerPercentB) +
+            " • " + when {
+                bollingerBias > 0.15 -> "BUY bias"
+                bollingerBias < -0.15 -> "SELL bias"
+                else -> "netral"
+            } + " • $bbPosition • " + when {
+                bbSqueezed -> "Squeeze"
+                bbExtreme -> "Expansion ekstrem"
+                bbExpansionRatio < 0.75 -> "band menyempit"
+                bbExpansionRatio > 1.8 -> "band melebar"
+                else -> "lebar band normal"
+            }
         val descriptions = listOf(trendDescription, momentumDescription, rsiDescription, macdDescription, candleDescription, srDescription, priceActionDescription, bollingerDescription)
         val weightedFactors = listOf(
             WeightedFactor("Trend", trend, 18),
@@ -218,7 +232,7 @@ object VisualSignalEngine {
             WeightedFactor("Candlestick", candleBias, 14),
             WeightedFactor("Support / Resistance", srBias, 15),
             WeightedFactor("Price Action", priceActionBias, 17),
-            WeightedFactor("Bollinger Bands", bollingerBias, 5)
+            WeightedFactor("Bollinger %B", bollingerBias, 5)
         )
         val strength = weightedFactors.sumOf { it.strength * it.weight } / 100.0
         val buy = (50.0 + strength * 50.0).roundToInt().coerceIn(0, 100)
@@ -226,9 +240,8 @@ object VisualSignalEngine {
         val sell = 100 - buy
         val difference = abs(buy - sell)
         val neutral = rsiValue in 40.0..60.0 && abs(macdValue) / span < MACD_NEUTRAL_RATIO
-        val direction = if (!neutral && !bollingerBlocked && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
+        val direction = if (!neutral && difference >= threshold) if (buy > sell) "BUY" else "SELL" else "WAIT"
         val reason = when {
-            bollingerBlocked -> "Filter Bollinger Bands: squeeze terlalu ketat atau ekspansi ekstrem"
             neutral -> "Filter netral: RSI " + rsiValue.toInt() + " di 40–60 dan MACD mendekati nol"
             direction != "WAIT" -> "Skor " + direction + " unggul " + difference + " poin (ambang " + threshold + ")"
             else -> "Selisih BUY-SELL " + difference + " poin, perlu minimal " + threshold
