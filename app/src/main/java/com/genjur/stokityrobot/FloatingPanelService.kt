@@ -383,7 +383,7 @@ class FloatingPanelService : Service() {
 
         val factors = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         factors.addView(text("FAKTOR PENILAIAN", 10f, cyan, true))
-        val names = listOf("Trend", "Momentum", "RSI", "MACD", "Candlestick", "Support / Resistance", "Price Action", "Volatility")
+        val names = listOf("Trend", "Momentum", "RSI", "MACD", "Candlestick", "Support / Resistance", "Price Action", "Bollinger Bands")
         // Keep visual interpretation and weighted BUY/SELL contribution in separate fields.
         val factorDescriptionViews = linkedMapOf<String, TextView>()
         val factorContributionViews = linkedMapOf<String, TextView>()
