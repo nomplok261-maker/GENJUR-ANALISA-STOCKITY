@@ -231,8 +231,8 @@ object VisualSignalEngine {
             WeightedFactor("MACD", macdBias, 9),
             WeightedFactor("Candlestick", candleBias, 14),
             WeightedFactor("Support / Resistance", srBias, 15),
-            WeightedFactor("Price Action", priceActionBias, 17),
-            WeightedFactor("Bollinger Bands", bollingerBias, 5)
+            WeightedFactor("Price Action", priceActionBias, 15),
+            WeightedFactor("Bollinger Bands", bollingerBias, 7)
         )
         val strength = weightedFactors.sumOf { it.strength * it.weight } / 100.0
         val buy = (50.0 + strength * 50.0).roundToInt().coerceIn(0, 100)
@@ -260,68 +260,184 @@ object VisualSignalEngine {
         }
         return Decision(buy,sell,difference,direction,reason,factors,descriptions)
     }
+    // Pixel-only Price Action factor. The rightmost detected bar is treated as
+    // still forming and excluded. All thresholds are ratios of median candle range.
     internal fun detectPriceActionStructure(
         input: List<ChartCandleDetector.VisualBar>,
         averageRange: Double
     ): Pair<Double, String> {
-        val structureBars = input.sortedBy { it.centerX }.takeLast(40)
-        if (structureBars.size < 8) return 0.0 to "Swing belum cukup • netral"
-
-        val swingHighs = mutableListOf<Int>()
-        val swingLows = mutableListOf<Int>()
-        for (i in 2 until structureBars.size - 2) {
-            val pivot = structureBars[i]
-            val isSwingHigh = (i - 2 until i).all { structureBars[it].topY >= pivot.topY } &&
-                (i + 1..i + 2).all { structureBars[it].topY >= pivot.topY }
-            val isSwingLow = (i - 2 until i).all { structureBars[it].bottomY <= pivot.bottomY } &&
-                (i + 1..i + 2).all { structureBars[it].bottomY <= pivot.bottomY }
-            if (isSwingHigh) swingHighs.add(pivot.topY)
-            if (isSwingLow) swingLows.add(pivot.bottomY)
+        val ordered = input.sortedBy { it.centerX }
+        val completed = ordered.dropLast(1).takeLast(40)
+        if (completed.size < 15) {
+            return 0.0 to "Data candle kurang • ${completed.size}/15"
         }
 
-        // Evaluate each confirmed swing family independently. One clear HH/HL
-        // or LH/LL sequence can contribute partially while the other side forms.
-        val tolerance = (averageRange * 0.12).coerceAtLeast(2.0)
-        val highSignal = if (swingHighs.size >= 2) {
-            val previous = swingHighs[swingHighs.lastIndex - 1].toDouble()
-            val latest = swingHighs.last().toDouble()
-            when {
-                latest < previous - tolerance -> 1
-                latest > previous + tolerance -> -1
-                else -> 0
-            }
-        } else 0
-        val lowSignal = if (swingLows.size >= 2) {
-            val previous = swingLows[swingLows.lastIndex - 1].toDouble()
-            val latest = swingLows.last().toDouble()
-            when {
-                latest < previous - tolerance -> 1
-                latest > previous + tolerance -> -1
-                else -> 0
-            }
-        } else 0
+        data class PaBar(
+            val high: Double,
+            val low: Double,
+            val open: Double,
+            val close: Double,
+            val range: Double,
+            val body: Double,
+            val upperWick: Double,
+            val lowerWick: Double
+        )
 
-        // Screen Y is inverted: smaller swing Y means a higher market price.
-        return when {
-            highSignal > 0 && lowSignal > 0 ->
-                0.8 to "HH + HL terkonfirmasi • bullish kuat"
-            highSignal < 0 && lowSignal < 0 ->
-                -0.8 to "LH + LL terkonfirmasi • bearish kuat"
-            highSignal > 0 && lowSignal == 0 ->
-                0.4 to "HH terkonfirmasi • bullish parsial"
-            lowSignal > 0 && highSignal == 0 ->
-                0.4 to "HL terkonfirmasi • bullish parsial"
-            highSignal < 0 && lowSignal == 0 ->
-                -0.4 to "LH terkonfirmasi • bearish parsial"
-            lowSignal < 0 && highSignal == 0 ->
-                -0.4 to "LL terkonfirmasi • bearish parsial"
-            highSignal > 0 && lowSignal < 0 ->
-                0.0 to "HH + LL • struktur melebar / campuran"
-            highSignal < 0 && lowSignal > 0 ->
-                0.0 to "LH + HL • konsolidasi / campuran"
-            else -> 0.0 to "Swing belum searah • netral"
+        // Reverse Android screen Y so larger values always mean higher price.
+        val bars = completed.map { bar ->
+            val high = -bar.topY.toDouble()
+            val low = -bar.bottomY.toDouble()
+            val open = -bar.openY.toDouble()
+            val close = -bar.closeY.toDouble()
+            PaBar(
+                high = high,
+                low = low,
+                open = open,
+                close = close,
+                range = (high - low).coerceAtLeast(0.0),
+                body = abs(close - open),
+                upperWick = (high - maxOf(open, close)).coerceAtLeast(0.0),
+                lowerWick = (minOf(open, close) - low).coerceAtLeast(0.0)
+            )
         }
+
+        val sortedRanges = bars.map { it.range }.filter { it > 0.0 }.sorted()
+        if (sortedRanges.isEmpty()) return 0.0 to "Rentang candle tidak terbaca • netral"
+        val medianRange = sortedRanges[sortedRanges.size / 2].coerceAtLeast(0.000001)
+        val tolerance = medianRange * 0.10
+
+        // 1) Swing structure: last 3 confirmed pivot highs/lows, 2 bars each side.
+        val swingWindow = bars.takeLast(10)
+        val pivotHighs = mutableListOf<Double>()
+        val pivotLows = mutableListOf<Double>()
+        for (i in 2 until swingWindow.size - 2) {
+            val current = swingWindow[i]
+            val left = (i - 2 until i)
+            val right = (i + 1..i + 2)
+            val isHigh = left.all { current.high >= swingWindow[it].high - tolerance } &&
+                right.all { current.high >= swingWindow[it].high - tolerance }
+            val isLow = left.all { current.low <= swingWindow[it].low + tolerance } &&
+                right.all { current.low <= swingWindow[it].low + tolerance }
+            if (isHigh) pivotHighs.add(current.high)
+            if (isLow) pivotLows.add(current.low)
+        }
+
+        fun comparePivots(values: List<Double>, higherIsBullish: Boolean): Pair<Int, Int> {
+            val last = values.takeLast(3)
+            var bullish = 0
+            var bearish = 0
+            for (i in 1 until last.size) {
+                val delta = last[i] - last[i - 1]
+                if (abs(delta) <= tolerance) continue
+                val isBullish = if (higherIsBullish) delta > 0.0 else delta > 0.0
+                if (isBullish) bullish++ else bearish++
+            }
+            return bullish to bearish
+        }
+
+        val highComparisons = comparePivots(pivotHighs, true)
+        val lowComparisons = comparePivots(pivotLows, true)
+        val swingBull = highComparisons.first + lowComparisons.first
+        val swingBear = highComparisons.second + lowComparisons.second
+        val swingTotal = swingBull + swingBear
+        val swingScore = if (swingTotal == 0) 0.0
+            else ((swingBull - swingBear).toDouble() / swingTotal).coerceIn(-1.0, 1.0)
+        val swingLabel = when {
+            swingBull >= 2 && swingBull > swingBear -> "Higher-high / Higher-low"
+            swingBear >= 2 && swingBear > swingBull -> "Lower-high / Lower-low"
+            swingBull > swingBear -> "Swing bullish parsial"
+            swingBear > swingBull -> "Swing bearish parsial"
+            else -> "Swing belum searah"
+        }
+
+        // 2) Breakout: last completed close beyond previous five completed highs/lows.
+        val last = bars.last()
+        val previous = bars.dropLast(1).takeLast(5)
+        var breakoutScore = 0.0
+        var breakoutLabel = "Belum breakout"
+        if (previous.size == 5) {
+            val priorHigh = previous.maxOf { it.high }
+            val priorLow = previous.minOf { it.low }
+            when {
+                last.close > priorHigh + tolerance -> {
+                    breakoutScore = 1.0
+                    breakoutLabel = "Breakout high"
+                }
+                last.close < priorLow - tolerance -> {
+                    breakoutScore = -1.0
+                    breakoutLabel = "Breakout low"
+                }
+            }
+        }
+
+        // 3) Close location within its own candle range (0=low, 1=high).
+        val closePosition = if (last.range > 0.0) {
+            ((last.close - last.low) / last.range).coerceIn(0.0, 1.0)
+        } else 0.5
+        val closeDeadZone = (tolerance / last.range.coerceAtLeast(tolerance)).coerceIn(0.05, 0.25)
+        val closeRaw = (closePosition - 0.5) * 2.0
+        val closeScore = if (abs(closeRaw) <= closeDeadZone) 0.0 else closeRaw
+        val closeLabel = when {
+            closeScore > 0.15 -> "Close dekat high"
+            closeScore < -0.15 -> "Close dekat low"
+            else -> "Close di tengah range"
+        }
+
+        // 4) Large directional body adds momentum; long opposing wick adds rejection.
+        val bodyRatio = (last.body / last.range.coerceAtLeast(0.000001)).coerceIn(0.0, 1.0)
+        val upperWickRatio = (last.upperWick / last.range.coerceAtLeast(0.000001)).coerceIn(0.0, 1.0)
+        val lowerWickRatio = (last.lowerWick / last.range.coerceAtLeast(0.000001)).coerceIn(0.0, 1.0)
+        val bodyDirection = if (last.close > last.open) 1.0 else if (last.close < last.open) -1.0 else 0.0
+        val bodyWickScore = (bodyDirection * bodyRatio * 0.65 +
+            (lowerWickRatio - upperWickRatio) * 0.35).coerceIn(-1.0, 1.0)
+        val bodyWickLabel = when {
+            bodyWickScore > 0.15 -> if (bodyRatio >= 0.5) "Body bullish dominan" else "Penolakan harga bawah"
+            bodyWickScore < -0.15 -> if (bodyRatio >= 0.5) "Body bearish dominan" else "Penolakan harga atas"
+            else -> "Body dan wick seimbang"
+        }
+
+        // Configurable sub-signal weights: swing 35%, breakout 25%,
+        // close position 20%, body/wick 20%.
+        val weighted = swingScore * 0.35 +
+            breakoutScore * 0.25 +
+            closeScore * 0.20 +
+            bodyWickScore * 0.20
+
+        val hasInformation = swingTotal > 0 ||
+            abs(breakoutScore) > 0.0 ||
+            abs(closeScore) > 0.0 ||
+            abs(bodyWickScore) > 0.02
+
+        // Track genuinely information-free analyses, not rounded scores of 50.
+        priceActionStatsTotal++
+        if (!hasInformation) priceActionStatsNeutral++
+        if (priceActionStatsTotal % 100L == 0L) {
+            val neutralPercent = priceActionStatsNeutral * 100.0 / priceActionStatsTotal
+            android.util.Log.i(
+                "PriceAction",
+                "Analisis=$priceActionStatsTotal, netral=$priceActionStatsNeutral, " +
+                    "persentase netral=${String.format(java.util.Locale.US, "%.1f", neutralPercent)}%"
+            )
+        }
+
+        val description = when {
+            weighted > 0.12 -> "${swingLabel} & ${breakoutLabel} • bullish"
+            weighted < -0.12 -> "${swingLabel} & ${breakoutLabel} • bearish"
+            else -> "Sinyal campuran • netral"
+        } + " | Close: $closeLabel | $bodyWickLabel"
+
+        return weighted.coerceIn(-1.0, 1.0) to description
     }
+
+    private var priceActionStatsTotal = 0L
+    private var priceActionStatsNeutral = 0L
+
+    internal data class PriceActionStats(val total: Long, val neutral: Long, val neutralPercent: Double)
+    internal fun priceActionStatsForTest(): PriceActionStats = PriceActionStats(
+        priceActionStatsTotal,
+        priceActionStatsNeutral,
+        if (priceActionStatsTotal == 0L) 0.0 else priceActionStatsNeutral * 100.0 / priceActionStatsTotal
+    )
 
     internal data class IndicatorSnapshot(val trend: Double, val rsi: Double, val macdHistogram: Double)
     internal fun indicatorsForTest(closes: List<Double>): IndicatorSnapshot {
