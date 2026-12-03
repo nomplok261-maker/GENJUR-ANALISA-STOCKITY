@@ -143,12 +143,19 @@ class FloatingPanelService : Service() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         val compactPayoutView = text("PAYOUT: --", 9f, muted, true).apply { maxLines = 1 }
-        val compactSignalView = text("⏸ WAIT", 12f, amber, true).apply { maxLines = 1 }
-        val compactCountdownView = text("01:00", 12f, cyan, true).apply { maxLines = 1 }
+        val compactScoreView = text("BUY --  |  SELL --", 9f, white, true).apply { maxLines = 1 }
+        val compactSignalView = text("⏸ WAIT", 11f, amber, true).apply { maxLines = 1 }
+        val compactCountdownView = text("01:00", 10f, cyan, true).apply { maxLines = 1 }
+        val compactStatusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(compactSignalView, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(compactCountdownView)
+        }
         compactInfo.addView(compactMarketView)
         compactInfo.addView(compactPayoutView)
-        compactInfo.addView(compactSignalView)
-        compactInfo.addView(compactCountdownView)
+        compactInfo.addView(compactScoreView)
+        compactInfo.addView(compactStatusRow)
         header.addView(compactInfo, LinearLayout.LayoutParams(0, -2, 1.15f))
         header.addView(readyLabel)
         val minimize = text("  ━  ", 17f, cyan, true).apply {
@@ -643,6 +650,7 @@ class FloatingPanelService : Service() {
             signalSubtitleView.text = "Menunggu sinyal valid"
             compactSignalView.text = "⏸ WAIT"
             compactSignalView.setTextColor(amber)
+            compactScoreView.text = "BUY --  |  SELL --"
             expiryCountdownView.text = "1 MENIT"
             expiryCountdownView.setTextColor(cyan)
         }
@@ -694,6 +702,8 @@ class FloatingPanelService : Service() {
                     latestAnalysisScore = maxOf(buyScore, sellScore).toString()
                     buyScoreValue.text = "$buyScore / 100"
                     sellScoreValue.text = "$sellScore / 100"
+                    compactScoreView.text = "BUY $buyScore  |  SELL $sellScore"
+                    compactScoreView.setTextColor(if (buyScore >= sellScore) buyGreen else Color.rgb(255, 69, 79))
                     differenceValue.text = "$difference poin"
                     differenceStatus.text = "SKOR DIKUNCI • WAIT"
                     differenceStatus.setTextColor(amber)
@@ -762,6 +772,8 @@ class FloatingPanelService : Service() {
                 // Live OCR and scoring continue; only these displayed values wait for expiry.
                 buyScoreValue.text = "$buyScore / 100"
                 sellScoreValue.text = "$sellScore / 100"
+                compactScoreView.text = "BUY $buyScore  |  SELL $sellScore"
+                compactScoreView.setTextColor(if (buyScore >= sellScore) buyGreen else Color.rgb(255, 69, 79))
                 differenceValue.text = "$difference poin"
                 differenceStatus.text = "SKOR SAAT SINYAL • $calculatedDirection"
                 differenceStatus.setTextColor(if (calculatedDirection == "BUY") buyGreen else Color.rgb(255, 69, 79))
@@ -820,6 +832,8 @@ class FloatingPanelService : Service() {
                     if (minimized) {
                         buyScoreValue.text = "-- / 100"
                         sellScoreValue.text = "-- / 100"
+                        compactScoreView.text = "BUY --  |  SELL --"
+                        compactScoreView.setTextColor(muted)
                         differenceValue.text = "-- poin"
                         differenceStatus.text = "WAIT • Menunggu chart Stockity"
                         differenceStatus.setTextColor(amber)
@@ -878,6 +892,8 @@ class FloatingPanelService : Service() {
                     if (liveBuy in 0..100 && liveSell in 0..100) {
                         buyScoreValue.text = "$liveBuy / 100"
                         sellScoreValue.text = "$liveSell / 100"
+                        compactScoreView.text = "BUY $liveBuy  |  SELL $liveSell"
+                        compactScoreView.setTextColor(if (liveBuy >= liveSell) buyGreen else Color.rgb(255, 69, 79))
                         differenceValue.text = "${kotlin.math.abs(liveBuy - liveSell)} poin"
                         differenceStatus.text = "ANALISIS TERBARU • $liveDirection • $liveReason"
                         differenceStatus.setTextColor(when (liveDirection) {
