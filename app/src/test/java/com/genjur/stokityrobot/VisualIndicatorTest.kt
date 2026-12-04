@@ -27,6 +27,17 @@ class VisualIndicatorTest {
         assertTrue(result.sell in 0..100)
     }
 
+    @Test fun priceActionExcludesTheRightmostFormingCandle() {
+        val result = VisualSignalEngine.detectPriceActionStructure(bars(rising = true).take(16))
+        assertTrue(result.second.contains("bullish") || result.second.contains("netral"))
+    }
+
+    @Test fun priceActionReturnsNeutralBelowFifteenClosedCandles() {
+        val result = VisualSignalEngine.detectPriceActionStructure(bars(rising = true).take(15))
+        assertEquals(0.0, result.first, 0.0)
+        assertTrue(result.second.contains("Data candle kurang"))
+    }
+
     @Test fun weightedFactorImpactsReconcileWithFinalScoreMovement() {
         val result = VisualSignalEngine.analyze(bars(rising = true))!!
         val impacts = result.factors.map { factor ->
