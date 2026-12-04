@@ -93,13 +93,15 @@ object VisualSignalEngine {
             if (lastBodyRatio <= 0.35 && lastLowerWick >= lastBody * 2.0 &&
                 lastUpperWick <= lastBody.coerceAtLeast(1.0) * 0.8) {
                 val quality = ((lastLowerWick / lastRange) *
-                    (1.0 - lastBodyRatio / 0.35)).coerceIn(0.0, 1.0)
+                    (1.0 - lastBodyRatio / 0.35) * relativeBody(lastClosed))
+                    .coerceIn(0.0, 1.0)
                 candlePatterns.add(CandlePattern("Hammer", 1.0, quality))
             }
             if (lastBodyRatio <= 0.35 && lastUpperWick >= lastBody * 2.0 &&
                 lastLowerWick <= lastBody.coerceAtLeast(1.0) * 0.8) {
                 val quality = ((lastUpperWick / lastRange) *
-                    (1.0 - lastBodyRatio / 0.35)).coerceIn(0.0, 1.0)
+                    (1.0 - lastBodyRatio / 0.35) * relativeBody(lastClosed))
+                    .coerceIn(0.0, 1.0)
                 candlePatterns.add(CandlePattern("Shooting star", -1.0, quality))
             }
 
