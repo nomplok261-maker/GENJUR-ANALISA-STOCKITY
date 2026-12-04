@@ -371,7 +371,6 @@ class FloatingPanelService : Service() {
         val differenceValue = text("-- poin", 16f, white, true)
         val differenceStatus = text("Menunggu skor", 9f, muted)
         differenceBody.addView(differenceValue)
-        differenceBody.addView(differenceStatus)
 
         scoreSides.addView(card("BUY", buyScoreBody, cyan),
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(3) })
@@ -497,8 +496,7 @@ class FloatingPanelService : Service() {
                 records.optJSONObject(index)?.let { updated.put(it) }
             }
             historyPrefs.edit().putString("signal_history", updated.toString()).apply()
-            refreshSignalHistory()
-        }
+            refreshSignalHistory()        }
         fun confirmLatestHistoryOutcome(outcome: String, strategyPrefix: String): Boolean {
             val records = runCatching {
                 org.json.JSONArray(historyPrefs.getString("signal_history", "[]") ?: "[]")
