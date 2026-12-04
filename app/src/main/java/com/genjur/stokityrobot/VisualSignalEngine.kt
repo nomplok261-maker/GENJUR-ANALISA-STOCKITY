@@ -36,8 +36,156 @@ object VisualSignalEngine {
         val rsiBias=((rsiValue-50.0)/20.0).coerceIn(-1.0,1.0)
         val macdValue=macdHistogram(closes)
         val macdBias=(macdValue/span*18.0).coerceIn(-1.0,1.0)
-        val last3=bars.takeLast(3)
-        val candleBias=last3.map{if(it.bullish)1.0 else -1.0}.average()*last3.map{it.confidence}.average()
+        // Candlestick evaluates closed-candle patterns only. The rightmost
+        // detected bar is treated as still forming and excluded.
+        val closedCandleBars = bars.dropLast(1)
+        val candleWindow = closedCandleBars.takeLast(8)
+        val patternBars = candleWindow.takeLast(3)
+        val contextBars = candleWindow.dropLast(3)
+        val visibleAverageBody = closedCandleBars.map {
+            abs(it.bodyBottomY - it.bodyTopY).toDouble()
+        }.average().coerceAtLeast(1.0)
+
+        fun bodySize(bar: ChartCandleDetector.VisualBar) =
+            abs(bar.bodyBottomY - bar.bodyTopY).toDouble()
+        fun upperWick(bar: ChartCandleDetector.VisualBar) =
+            (bar.bodyTopY - bar.topY).coerceAtLeast(0).toDouble()
+        fun lowerWick(bar: ChartCandleDetector.VisualBar) =
+            (bar.bottomY - bar.bodyBottomY).coerceAtLeast(0).toDouble()
+        fun relativeBody(bar: ChartCandleDetector.VisualBar) =
+            (bodySize(bar) / visibleAverageBody).coerceIn(0.0, 1.5) / 1.5
+
+        data class CandlePattern(val label: String, val direction: Double, val quality: Double)
+        val candlePatterns = mutableListOf<CandlePattern>()
+        val first = patternBars[0]
+        val middle = patternBars[1]
+        val lastClosed = patternBars[2]
+        val lastRange = (lastClosed.bottomY - lastClosed.topY).coerceAtLeast(1).toDouble()
+        val lastBody = bodySize(lastClosed)
+        val lastUpperWick = upperWick(lastClosed)
+        val lastLowerWick = lowerWick(lastClosed)
+        val lastBodyRatio = (lastBody / lastRange).coerceIn(0.0, 1.0)
+
+        // Doji is explicitly neutral and takes precedence when it is the latest pattern.
+        val isDoji = lastBodyRatio <= 0.12 && lastBody <= visibleAverageBody * 0.35
+        if (!isDoji) {
+            // Engulfing: current real body must cover the previous real body.
+            val previousBody = bodySize(middle).coerceAtLeast(1.0)
+            val currentBody = bodySize(lastClosed)
+            val bodyExpansion = currentBody / previousBody
+            val bodyCoverage = lastClosed.bodyTopY <= middle.bodyTopY &&
+                lastClosed.bodyBottomY >= middle.bodyBottomY
+            if (bodyCoverage && bodyExpansion >= 1.05 &&
+                currentBody >= visibleAverageBody * 0.45 &&
+                lastClosed.bullish != middle.bullish) {
+                val quality = (relativeBody(lastClosed) *
+                    (bodyExpansion / 1.5).coerceIn(0.0, 1.0)).coerceIn(0.0, 1.0)
+                candlePatterns.add(
+                    CandlePattern(
+                        if (lastClosed.bullish) "Bullish engulfing" else "Bearish engulfing",
+                        if (lastClosed.bullish) 1.0 else -1.0,
+                        quality
+                    )
+                )
+            }
+
+            // Hammer and shooting star: small body, dominant single wick.
+            if (lastBodyRatio <= 0.35 && lastLowerWick >= lastBody * 2.0 &&
+                lastUpperWick <= lastBody.coerceAtLeast(1.0) * 0.8) {
+                val quality = ((lastLowerWick / lastRange) *
+                    (1.0 - lastBodyRatio / 0.35)).coerceIn(0.0, 1.0)
+                candlePatterns.add(CandlePattern("Hammer", 1.0, quality))
+            }
+            if (lastBodyRatio <= 0.35 && lastUpperWick >= lastBody * 2.0 &&
+                lastLowerWick <= lastBody.coerceAtLeast(1.0) * 0.8) {
+                val quality = ((lastUpperWick / lastRange) *
+                    (1.0 - lastBodyRatio / 0.35)).coerceIn(0.0, 1.0)
+                candlePatterns.add(CandlePattern("Shooting star", -1.0, quality))
+            }
+
+            // Three white soldiers / three black crows require three consecutive
+            // bodies in one direction with progressively advancing closes.
+            val threeBullish = listOf(first, middle, lastClosed).all { it.bullish } &&
+                first.closeY > middle.closeY && middle.closeY > lastClosed.closeY &&
+                listOf(first, middle, lastClosed).all {
+                    bodySize(it) >= visibleAverageBody * 0.55
+                }
+            val threeBearish = listOf(first, middle, lastClosed).all { !it.bullish } &&
+                first.closeY < middle.closeY && middle.closeY < lastClosed.closeY &&
+                listOf(first, middle, lastClosed).all {
+                    bodySize(it) >= visibleAverageBody * 0.55
+                }
+            if (threeBullish || threeBearish) {
+                val quality = listOf(first, middle, lastClosed)
+                    .map { relativeBody(it) }.average().coerceIn(0.0, 1.0)
+                candlePatterns.add(
+                    CandlePattern(
+                        if (threeBullish) "Three white soldiers" else "Three black crows",
+                        if (threeBullish) 1.0 else -1.0,
+                        quality
+                    )
+                )
+            }
+        }
+
+        // Context bars are used only to classify reversal vs continuation,
+        // never as directional votes.
+        fun precedingRunDirection(): Pair<Double, Int> {
+            if (contextBars.isEmpty()) return 0.0 to 0
+            val direction = if (contextBars.last().bullish) 1.0 else -1.0
+            var run = 0
+            for (bar in contextBars.asReversed()) {
+                if ((if (bar.bullish) 1.0 else -1.0) == direction && run < 5) run++
+                else break
+            }
+            return direction to run
+        }
+        val (priorDirection, priorRun) = precedingRunDirection()
+        val selectedPattern = candlePatterns.maxByOrNull { it.quality }
+        val conflictingPatterns = candlePatterns.any { it.direction > 0.0 } &&
+            candlePatterns.any { it.direction < 0.0 }
+        val similarlyStrongConflict = if (conflictingPatterns) {
+            val bullishQuality = candlePatterns.filter { it.direction > 0.0 }.maxOf { it.quality }
+            val bearishQuality = candlePatterns.filter { it.direction < 0.0 }.maxOf { it.quality }
+            abs(bullishQuality - bearishQuality) < 0.15
+        } else false
+
+        val patternLabel: String
+        val candleBias: Double
+        when {
+            isDoji -> {
+                patternLabel = "Doji • netral"
+                candleBias = 0.0
+            }
+            selectedPattern == null -> {
+                patternLabel = "Tidak ada pola jelas"
+                candleBias = 0.0
+            }
+            similarlyStrongConflict -> {
+                patternLabel = "Pola bertentangan"
+                candleBias = 0.0
+            }
+            else -> {
+                val reversal = priorRun >= 4 && priorDirection == -selectedPattern.direction
+                val continuation = priorRun >= 4 && priorDirection == selectedPattern.direction
+                val contextMultiplier = when {
+                    reversal -> 1.25
+                    continuation -> 0.65
+                    else -> 1.0
+                }
+                candleBias = (selectedPattern.direction *
+                    selectedPattern.quality * contextMultiplier).coerceIn(-1.0, 1.0)
+                patternLabel = selectedPattern.label +
+                    when {
+                        reversal -> " • reversal setelah tren"
+                        continuation -> " • searah tren"
+                        else -> ""
+                    }
+            }
+        }
+        val candleFactorBuy = (50.0 + candleBias * 50.0)
+            .roundToInt().coerceIn(0, 100)
+        recordCandlestickResult(candleFactorBuy)
         // Confirmed swing zones: count repeated pivot touches, then evaluate
         // approach, rejection, and breakout separately. Screen Y is inverted.
         val srBars = bars.takeLast(40)
@@ -205,11 +353,8 @@ object VisualSignalEngine {
             macdValue < -span * MACD_NEUTRAL_RATIO -> "Histogram negatif • bearish"
             else -> "Histogram dekat nol • netral"
         }
-        val candleDescription = when {
-            last3.all { it.bullish } -> "3 candle terakhir bullish"
-            last3.none { it.bullish } -> "3 candle terakhir bearish"
-            else -> "Pola campuran • candle belum searah"
-        } + " • keyakinan " + (last3.map { it.confidence }.average() * 100).toInt() + "%"
+        val candleDescription = patternLabel +
+            " • kekuatan pola " + (abs(candleBias) * 100.0).roundToInt() + "%"
         val bollingerDescription = "BB %B " +
             String.format(java.util.Locale.US, "%.2f", bollingerPercentB) +
             " • " + when {
@@ -260,6 +405,32 @@ object VisualSignalEngine {
         }
         return Decision(buy,sell,difference,direction,reason,factors,descriptions)
     }
+    private var candlestickSamples = 0L
+    private var candlestickNeutralSamples = 0L
+    private var candlestickBuySamples = 0L
+    private var candlestickSellSamples = 0L
+
+    @Synchronized
+    private fun recordCandlestickResult(factorBuy: Int) {
+        candlestickSamples++
+        when {
+            factorBuy == 50 -> candlestickNeutralSamples++
+            factorBuy > 50 -> candlestickBuySamples++
+            else -> candlestickSellSamples++
+        }
+        if (candlestickSamples % 25L == 0L) {
+            val total = candlestickSamples.toDouble()
+            val message = String.format(
+                java.util.Locale.US,
+                "Netral=%.1f%%, BUY=%.1f%%, SELL=%.1f%%",
+                candlestickNeutralSamples * 100.0 / total,
+                candlestickBuySamples * 100.0 / total,
+                candlestickSellSamples * 100.0 / total
+            )
+            android.util.Log.i("GENJUR_CANDLE_STATS", message)
+        }
+    }
+
     data class PriceActionWeights(
         val swing: Double = 0.35,
         val breakout: Double = 0.25,
