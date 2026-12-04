@@ -1,5 +1,9 @@
 # GENJUR AI – Stockity ROBOT
 
+## Version baseline
+- Restored source baseline: `v1.0.24`.
+- The Android Build workflow assigns the next release version from the latest Git tag and publishes the signed APK automatically on pushes to `main`.
+
 Android floating assistant prototype for on-screen chart reading.
 
 ## Prototype scope
