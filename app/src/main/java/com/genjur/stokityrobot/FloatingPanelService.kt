@@ -26,12 +26,13 @@ class FloatingPanelService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var panel: View
 
-    private val bg = Color.rgb(22, 11, 38)
-    private val cardBg = Color.rgb(44, 27, 66)
-    private val cyan = Color.rgb(179, 136, 255)
+    private val bg = Color.BLACK
+    private val cardBg = Color.rgb(16, 16, 16)
+    private val cyan = Color.WHITE
+    private val buyHistoryColor = Color.rgb(179, 136, 255)
     private val buyGreen = Color.rgb(0, 230, 118)
-    private val muted = Color.rgb(170, 190, 198)
-    private val white = Color.rgb(239, 247, 255)
+    private val muted = Color.rgb(220, 220, 220)
+    private val white = Color.WHITE
     private val amber = Color.rgb(255, 190, 65)
     private val clockHandler = Handler(Looper.getMainLooper())
     private var signalReceiver: BroadcastReceiver? = null
@@ -77,7 +78,7 @@ class FloatingPanelService : Service() {
     private fun card(title: String, body: View, accent: Int = cyan): LinearLayout {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(cardBg, Color.rgb(103, 77, 132))
+            background = shape(cardBg, Color.rgb(72, 72, 72))
             setPadding(dp(9), dp(7), dp(9), dp(7))
         }
         val heading = text(title.uppercase(), 10f, accent, true)
@@ -97,7 +98,7 @@ class FloatingPanelService : Service() {
     private fun factorCell(name: String): LinearLayout {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(Color.rgb(34, 18, 54))
+            background = shape(Color.rgb(20, 20, 20))
             setPadding(dp(9), dp(8), dp(9), dp(8))
         }
         body.addView(text(name, 11f, white, true))
@@ -153,7 +154,7 @@ class FloatingPanelService : Service() {
         header.addView(readyLabel)
         val minimize = text("  ━  ", 17f, cyan, true).apply {
             gravity = Gravity.CENTER
-            background = shape(Color.rgb(55, 32, 78), Color.rgb(179, 136, 255))
+            background = shape(Color.rgb(28, 28, 28), Color.rgb(110, 110, 110))
             setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener {
                 minimized = !minimized
@@ -462,12 +463,12 @@ class FloatingPanelService : Service() {
                 }
                 row.addView(historyCell(item.optString("time", "--:--:--"), 0.9f, white))
                 row.addView(historyCell(item.optString("market", "--"), 1.6f, white))
-                row.addView(historyCell(direction, 0.9f, if (direction == "BUY") cyan else Color.rgb(255, 105, 115), true))
+                row.addView(historyCell(direction, 0.9f, if (direction == "BUY") buyHistoryColor else Color.rgb(255, 105, 115), true))
                 row.addView(historyCell(result, 0.8f, resultColor, true))
                 historyRows.addView(row)
                 if (index < minOf(records.length(), 5) - 1) {
                     historyRows.addView(View(this).apply {
-                        setBackgroundColor(Color.rgb(103, 77, 132))
+                        setBackgroundColor(Color.rgb(72, 72, 72))
                         layoutParams = LinearLayout.LayoutParams(-1, dp(1))
                     })
                 }
