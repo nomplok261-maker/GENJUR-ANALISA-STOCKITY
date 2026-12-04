@@ -74,15 +74,16 @@ class FloatingPanelService : Service() {
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
 
-    private fun card(title: String, body: View, accent: Int = cyan): LinearLayout {
+    private fun card(title: String, body: View, accent: Int = cyan, compact: Boolean = false): LinearLayout {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = shape(cardBg, Color.rgb(103, 77, 132))
-            setPadding(dp(9), dp(7), dp(9), dp(7))
+            if (compact) setPadding(dp(7), dp(4), dp(7), dp(4))
+            else setPadding(dp(9), dp(7), dp(9), dp(7))
         }
-        val heading = text(title.uppercase(), 10f, accent, true)
+        val heading = text(title.uppercase(), if (compact) 9f else 10f, accent, true)
         wrap.addView(heading)
-        val params = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) }
+        val params = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (compact) 1 else 4) }
         wrap.addView(body, params)
         return wrap
     }
@@ -372,11 +373,11 @@ class FloatingPanelService : Service() {
         val differenceStatus = text("Menunggu skor", 9f, muted)
         differenceBody.addView(differenceValue)
 
-        scoreSides.addView(card("BUY", buyScoreBody, cyan),
+        scoreSides.addView(card("BUY", buyScoreBody, cyan, compact = true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(3) })
-        scoreSides.addView(card("SELISIH", differenceBody, amber),
+        scoreSides.addView(card("SELISIH", differenceBody, amber, compact = true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        scoreSides.addView(card("SELL", sellScoreBody, Color.rgb(255, 105, 115)),
+        scoreSides.addView(card("SELL", sellScoreBody, Color.rgb(255, 105, 115), compact = true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(3) })
         content.addView(scoreSides, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
