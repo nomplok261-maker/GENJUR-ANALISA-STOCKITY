@@ -369,9 +369,9 @@ class FloatingPanelService : Service() {
         val sellScoreBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(sellScoreValue); addView(text("Skor SELL", 9f, muted)) }
         val differenceBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val differenceValue = text("-- poin", 16f, white, true)
-        // Retained internally for signal/status logic, but intentionally not added
-        // to differenceBody so the SELISIH card displays only the numeric gap.
         val differenceStatus = text("Menunggu skor", 9f, muted)
+        differenceBody.addView(differenceValue)
+        differenceBody.addView(differenceStatus)
 
         scoreSides.addView(card("BUY", buyScoreBody, cyan),
             LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(3) })
