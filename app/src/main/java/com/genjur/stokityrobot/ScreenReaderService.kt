@@ -326,12 +326,14 @@ class ScreenReaderService : Service() {
                         pendingOutcomeExpiryAt = 0L
                         pendingOutcomeDirection = ""
                     }
-                    // Publish once during the final 60-second minute of each M5 candle.
-                    // The next M5 boundary is the entry time; expiry follows one minute later.
-                    val minuteInM5 = ((nowForOutcome / 60_000L) % 5L).toInt()
+                    // Publish once during the final 30 seconds of each M5 candle.
+                    // Entry remains the next M5 boundary; expiry follows one minute later.
+                    val millisToNextM5 = 300_000L - (nowForOutcome % 300_000L)
+                    val m5CandleIndex = nowForOutcome / 300_000L
                     if (market != null && visualDecision != null &&
-                        minuteInM5 == 4 && lastVisualBroadcastMinute != (nowForOutcome / 60_000L)) {
-                        lastVisualBroadcastMinute = nowForOutcome / 60_000L
+                        millisToNextM5 in 1L..30_000L &&
+                        lastVisualBroadcastMinute != m5CandleIndex) {
+                        lastVisualBroadcastMinute = m5CandleIndex
                         val issuedAt = nowForOutcome
                         val entryAt = ((nowForOutcome / 300_000L) + 1L) * 300_000L
                         val expiryAt = entryAt + 60_000L
