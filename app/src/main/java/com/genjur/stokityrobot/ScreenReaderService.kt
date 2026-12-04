@@ -41,37 +41,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * It detects candle-like colored shapes conservatively, but does not convert pixels
  * into prices/timestamps or feed unverified values into SignalEngine.
  */
-/**
- * Parse only timer values adjacent to Stockity's visible labels.
- */
-internal data class StockityVisibleTimers(
-    val buyRemainingSeconds: Int,
-    val expiryRemainingSeconds: Int
-)
-
-internal object StockityTimerParser {
-    private fun secondsAfterLabel(text: String, label: Regex): Int? {
-        val match = label.find(text) ?: return null
-        val tail = text.substring(match.range.last + 1).take(64)
-        val timer = Regex("""(?<!\d)(\d{1,2})\s*[:.]\s*(\d{2})(?!\d)""")
-            .find(tail) ?: return null
-        val minutes = timer.groupValues[1].toIntOrNull() ?: return null
-        val seconds = timer.groupValues[2].toIntOrNull() ?: return null
-        if (minutes !in 0..10 || seconds !in 0..59) return null
-        return minutes * 60 + seconds
-    }
-
-    fun parse(text: String): StockityVisibleTimers? {
-        val normalized = text.replace('：', ':').replace('。', '.')
-        val buy = secondsAfterLabel(normalized,
-            Regex("""(?i)waktu\s+untuk\s+membeli\s*[:：-]?""")) ?: return null
-        val expiry = secondsAfterLabel(normalized,
-            Regex("""(?i)(?:hingga\s+)?kedaluwarsa\s*[:：-]?""")) ?: return null
-        if (expiry <= buy) return null
-        return StockityVisibleTimers(buy, expiry)
-    }
-}
-
 class ScreenReaderService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -357,22 +326,18 @@ class ScreenReaderService : Service() {
                         pendingOutcomeExpiryAt = 0L
                         pendingOutcomeDirection = ""
                     }
-                    // OCR Stockity's actual on-screen timers; if unreadable, skip the signal.
-                    val stockityTimerText = try {
-                        Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0))).text
-                    } catch (_: Exception) {
-                        ""
-                    }
-                    val stockityTimers = StockityTimerParser.parse(stockityTimerText)
+                    // Use GENJUR's own clock; never depend on Stockity timer OCR.
+                    // Publish one snapshot per minute and align entry to the next minute boundary.
+                    val currentMinute = nowForOutcome / 60_000L
+                    val nextMinuteAt = (currentMinute + 1L) * 60_000L
+                    val internalEntryAt = nextMinuteAt
+                    val internalExpiryAt = internalEntryAt + 60_000L
                     if (market != null &&
-                        stockityTimers != null &&
-                        stockityTimers.buyRemainingSeconds <= 60 &&
-                        stockityTimers.expiryRemainingSeconds <= 120 &&
-                        lastVisualBroadcastMinute != (nowForOutcome / 60_000L)) {
-                        lastVisualBroadcastMinute = nowForOutcome / 60_000L
+                        lastVisualBroadcastMinute != currentMinute) {
+                        lastVisualBroadcastMinute = currentMinute
                         val issuedAt = nowForOutcome
-                        val entryAt = nowForOutcome + stockityTimers.buyRemainingSeconds * 1000L
-                        val expiryAt = nowForOutcome + stockityTimers.expiryRemainingSeconds * 1000L
+                        val entryAt = internalEntryAt
+                        val expiryAt = internalExpiryAt
                         var publishDecision = visualDecision
                         if (publishDecision != null && publishDecision.direction != "WAIT") {
                             if (lastDirectionalSignalAt > 0L && issuedAt - lastDirectionalSignalAt < 120_000L) {
