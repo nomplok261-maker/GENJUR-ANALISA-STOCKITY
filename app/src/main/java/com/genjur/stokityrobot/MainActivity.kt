@@ -76,8 +76,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(36, 17, 61)
-        window.navigationBarColor = Color.rgb(36, 17, 61)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(downloadReceiver, filter)
@@ -86,7 +86,7 @@ class MainActivity : Activity() {
     }
 
     private fun showAnimatedSplash() {
-        val bg = Color.rgb(36, 17, 61)
+        val bg = Color.BLACK
         val root = FrameLayout(this).apply { setBackgroundColor(bg) }
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -96,7 +96,7 @@ class MainActivity : Activity() {
             text = "◉"
             textSize = 174f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(179, 136, 255))
+            setTextColor(Color.WHITE)
             alpha = 0.52f
         }
         val logo = ImageView(this).apply {
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
             textSize = 10f
             letterSpacing = 0.16f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(192, 174, 218))
+            setTextColor(Color.WHITE)
         }
         val loading = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
@@ -163,8 +163,8 @@ class MainActivity : Activity() {
     }
 
     private fun showHomeScreen() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,48,32,32); setBackgroundColor(Color.rgb(22, 11, 38)) }
-        val title = TextView(this).apply { text = "GENJUR AI\nStockity ROBOT"; textSize=26f; setTextColor(Color.rgb(179,136,255)); setTypeface(Typeface.DEFAULT, Typeface.BOLD) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,48,32,32); setBackgroundColor(Color.BLACK) }
+        val title = TextView(this).apply { text = "GENJUR AI\nStockity ROBOT"; textSize=26f; setTextColor(Color.WHITE); setTypeface(Typeface.DEFAULT, Typeface.BOLD) }
         val desc = TextView(this).apply { text = "Panel robot floating • pembaca layar eksperimental\n\nUnduh APK versi terbaru secara manual melalui GitHub Releases."; textSize=16f; setTextColor(Color.WHITE); setPadding(0,28,0,28) }
         val soundSettingsButton = Button(this).apply { text = "PENGATURAN NADA SINYAL" }
         soundSettingsButton.setOnClickListener { showSignalSoundSettings() }
