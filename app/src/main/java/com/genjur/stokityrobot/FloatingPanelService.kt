@@ -74,16 +74,18 @@ class FloatingPanelService : Service() {
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
 
-    private fun card(title: String, body: View, accent: Int = cyan, compact: Boolean = false): LinearLayout {
+    private fun card(title: String, body: View, accent: Int = cyan, compact: Boolean = false, showTitle: Boolean = true): LinearLayout {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = shape(cardBg, Color.rgb(103, 77, 132))
             if (compact) setPadding(dp(7), dp(4), dp(7), dp(4))
             else setPadding(dp(9), dp(7), dp(9), dp(7))
         }
-        val heading = text(title.uppercase(), if (compact) 9f else 10f, accent, true)
-        wrap.addView(heading)
-        val params = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (compact) 1 else 4) }
+        if (showTitle) {
+            val heading = text(title.uppercase(), if (compact) 9f else 10f, accent, true)
+            wrap.addView(heading)
+        }
+        val params = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (compact) 1 else if (showTitle) 4 else 0) }
         wrap.addView(body, params)
         return wrap
     }
@@ -413,7 +415,7 @@ class FloatingPanelService : Service() {
             }
             factors.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         }
-        content.addView(card("Detail faktor", factors),
+        content.addView(card("Detail faktor", factors, showTitle = false),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         // Jadwal internal sinyal tetap berjalan tanpa kartu waktu terpisah.
