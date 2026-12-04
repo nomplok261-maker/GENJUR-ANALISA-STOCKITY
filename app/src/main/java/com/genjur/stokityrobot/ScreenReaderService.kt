@@ -454,10 +454,16 @@ class ScreenReaderService : Service() {
      * Upscaling improves small currency-pair glyph recognition on phone captures.
      */
     private fun readMarketChipText(source: Bitmap): String {
-        val cropHeight = (source.height * 0.22f).toInt().coerceIn(1, source.height)
-        val crop = Bitmap.createBitmap(source, 0, 0, source.width, cropHeight)
+        // Isolate the Stockity asset-chip row: on the user's screen it sits
+        // below the account header and immediately above the GENJUR overlay.
+        // Excluding the top account balance and lower overlay avoids OCR
+        // confusing GENJUR's own MARKET/PAYOUT labels with the real asset name.
+        val top = (source.height * 0.105f).toInt().coerceIn(0, source.height - 1)
+        val bottom = (source.height * 0.17f).toInt().coerceIn(top + 1, source.height)
+        val cropHeight = bottom - top
+        val crop = Bitmap.createBitmap(source, 0, top, source.width, cropHeight)
         val enlarged = try {
-            Bitmap.createScaledBitmap(crop, source.width * 2, cropHeight * 2, true)
+            Bitmap.createScaledBitmap(crop, source.width * 3, cropHeight * 3, true)
         } finally {
             crop.recycle()
         }
